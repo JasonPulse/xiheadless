@@ -31,6 +31,9 @@ public sealed class SubjobQuest(
     public async Task<bool> Advance(CancellationToken ct)
     {
         if (p.World.MainJobLevel < 18) return false;
+        // A sub is set, so the slot is already open. Accepted() reads only the ACTIVE quest log, so a finished
+        // quest looked new and WHMs with a BLM sub rode to Mhaura to re-accept it every session (Gralou, Nekia).
+        if (p.World.SubJob != 0) return false;
         bool accepted = Accepted();
         if (accepted && !HasItems()) return false;   // nothing to do until the farm produces this char's set
 
