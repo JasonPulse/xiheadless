@@ -55,6 +55,30 @@ public static class Zonelines
         return m;
     }
 
+    /// Zone lines crossed walking from -> to (0 if already there, int.MaxValue if unreachable).
+    public static int Hops(ushort from, ushort to) => Route(from, to)?.Count ?? int.MaxValue;
+
+    /// The candidate the fewest zone lines from `from` (0 if none is reachable). Ties keep the earlier candidate.
+    public static ushort Nearest(ushort from, IEnumerable<ushort> candidates)
+    {
+        ushort best = 0; int bestHops = int.MaxValue;
+        foreach (var c in candidates)
+            if (Hops(from, c) is var h && h < bestHops) { best = c; bestHops = h; }
+        return best;
+    }
+
+    static readonly ushort[] _ahZones = ZoneGraph.Zones.Select(z => z.id).Where(id => id != 0 && HasAuctionHouse(id)).ToArray();
+
+    /// The AH town for a trip from `from`: `preferred` (the brain's home AH, known safe ground) unless another AH
+    /// town is at least 2 zone lines closer. Every AH shares one listing, so a Rolanberry bot shops in Lower Jeuno
+    /// (1 zone) instead of riding 5 zones to its nation's AH and back (Leria, 2026-12-01).
+    public static string NearestAh(ushort from, string preferred)
+    {
+        ushort best = Nearest(from, _ahZones);
+        if (best == 0 || Resolve(preferred) is { } pref && Hops(from, pref) - Hops(from, best) < 2) return preferred;
+        return Name(best);
+    }
+
     /// BFS the zone graph from -> to, returning the sequence of zone-lines to traverse
     /// (each hop walked + zoned in order). Empty if already there; null if unreachable.
     public static List<ZoneLine>? Route(ushort from, ushort to)

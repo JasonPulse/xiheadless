@@ -6,7 +6,7 @@ namespace XiHeadless.Brains;
 /// Subjob (MNK per user) comes later — it needs its own subjob-quest item run at 18+.
 public sealed class ThfBrain(
     IPerception p, INavigation nav, ICombat combat, IMagic magic, IZoning zoning, IGear gear,
-    IAuctionHouse ah, IDelivery delivery, IInventory inv, IShop shop, IJobChange jobs, IChat chat, ILifecycle lifecycle, IParty party) : IBrain
+    IAuctionHouse ah, IDelivery delivery, IInventory inv, IShop shop, IJobChange jobs, IChat chat, ILifecycle lifecycle, IParty party, IEvents events) : IBrain
 {
     const byte DaggerSkill = 2;
     const byte SwordSkill = 3;
@@ -31,7 +31,7 @@ public sealed class ThfBrain(
     // intended sub per the user). The level-gated nursery (West/East Sarutabaruta -> Tahrongi -> nation
     // path), which replaces the old hand-rolled "nursery until 14", plus baby phase + safe recovery come free.
     public Task RunAsync(CancellationToken ct) =>
-        new JobLifecycle(p, nav, combat, zoning, gear, ah, delivery, inv, shop, jobs, null, null, null,
+        new JobLifecycle(p, nav, combat, zoning, gear, ah, delivery, inv, shop, jobs, null, null, events,
             new JobLifecycle.Config
             {
                 MainJob = Job.Thf, SubJob = Job.War, Advanced = false,   // user roster: THF/WAR

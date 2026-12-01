@@ -11,7 +11,7 @@ namespace XiHeadless.Brains;
 /// -> Baghnakhs. The generic JobKits melee rotation fires MNK's JAs (Boost/Focus/Dodge); no per-brain kit.
 public sealed class MnkBrain(
     IPerception p, INavigation nav, ICombat combat, IMagic magic, IZoning zoning, IGear gear,
-    IAuctionHouse ah, IDelivery delivery, IInventory inv, IShop shop, IJobChange jobs, ILifecycle lifecycle, IChat chat, IParty party) : IBrain
+    IAuctionHouse ah, IDelivery delivery, IInventory inv, IShop shop, IJobChange jobs, ILifecycle lifecycle, IChat chat, IParty party, IEvents events) : IBrain
 {
     const byte H2HSkill = 1;                  // LSB skill enum (Hand-to-Hand = 1)
     const string AhZone = "Windurst Woods";   // Windurst default; nation detection overlays HomeNation/AhZone
@@ -114,7 +114,7 @@ public sealed class MnkBrain(
 
     // Full arc via the shared JobLifecycle: basic MNK main (no unlock) + WAR sub kept at half by the seesaw.
     public Task RunAsync(CancellationToken ct) =>
-        new JobLifecycle(p, nav, combat, zoning, gear, ah, delivery, inv, shop, jobs, null, null, null,
+        new JobLifecycle(p, nav, combat, zoning, gear, ah, delivery, inv, shop, jobs, null, null, events,
             new JobLifecycle.Config
             {
                 MainJob = Job.Mnk, SubJob = Job.War, Advanced = false,   // MNK/WAR, mirror of WarBrain

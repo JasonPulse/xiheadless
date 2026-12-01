@@ -18,6 +18,39 @@ public static class HomePointRoutines
         [249] = (17797161u, -12.75f, -15.79f, 87.29f, 8700), // Mhaura, HomePoint#1
     };
 
+    // The crystal a set was last sent to this process. A later revive somewhere else means the set never took.
+    static ushort _setSentTo;
+
+    static int Hops(ushort from, ushort to) => Game.Zonelines.Hops(from, to);
+
+    /// The mapped crystal zone the fewest zone lines from `huntZone`, or 0 if none can reach it.
+    public static ushort NearestTo(ushort huntZone) => Game.Zonelines.Nearest(huntZone, Crystal.Keys);
+
+    /// Keep the revive point near the hunt zone, as a player re-homes in the town by their camp. Every death
+    /// warps to the home point, and a nation-city home point under a Jeuno-area camp made each death a 4-5 zone
+    /// ride back (Gralou: 12 deaths and ~190 zone lines in one Rolanberry session revived in Bastok, 2026-11-30).
+    /// Moves only when it saves at least 2 zone lines per death. With no revive seen yet this session the home
+    /// point is unknown, so it sets one only when standing in a near enough crystal city (no detour).
+    public static async Task EnsureNear(ushort huntZone, IPerception p, INavigation nav, IZoning zoning,
+                                        IEvents events, ICombat combat, CancellationToken ct)
+    {
+        ushort best = NearestTo(huntZone);
+        if (best == 0) return;
+        ushort home = p.World.HomePointZone;
+        if (home == 0)
+        {
+            ushort here = zoning.CurrentZone;
+            if (here == _setSentTo || !Crystal.ContainsKey(here) || Hops(here, huntZone) - Hops(best, huntZone) >= 2) return;
+            if (await SetHere(p, nav, events, combat, here, ct)) _setSentTo = here;
+            return;
+        }
+        if (home == best || Hops(home, huntZone) - Hops(best, huntZone) < 2) return;
+        if (_setSentTo == best) return;   // sent before and we still revived elsewhere: the set doesn't take here, don't detour every death
+        Log.Info($"[hp] revive point {Game.Zonelines.Name(home)} is {Hops(home, huntZone)} zones from the hunt zone; moving it to {Game.Zonelines.Name(best)} ({Hops(best, huntZone)})");
+        if (zoning.CurrentZone != best) await zoning.GoTo(Game.Zonelines.Name(best), ct);
+        if (zoning.CurrentZone == best && await SetHere(p, nav, events, combat, best, ct)) _setSentTo = best;
+    }
+
     /// Set the home point at the CURRENT zone's mapped crystal. False if this zone has none mapped.
     /// Idempotent and cheap (~30s) — safe to call on every brain start when in the target city.
     public static async Task<bool> SetHere(IPerception p, INavigation nav, IEvents events, ICombat combat,

@@ -77,6 +77,7 @@ public sealed class LevelGrind(
         public bool PreferredOnly = false;                          // opt-in farm endgame: engage ONLY preferred targets (droppers);
                                                                     // ordinary exp mobs are ignored entirely (forced fights still happen)
         public ushort TravelVia;                                    // opt-in: route hunt-zone returns THROUGH this zone (0 = direct). Which zone line you enter by decides which mobs you spawn next to — a lvl-1 entering West Saruta by the east gate walks the goblin belt; entering from Windurst lands on the bee ground.
+        public Func<ushort, CancellationToken, Task>? BeforeHuntTravel; // runs before every return to the hunt zone (arg = its id), e.g. re-home the revive point near it
         public Func<CancellationToken, Task>? RecoveryTravel;       // opt-in: brain OWNS the hunt-zone return (revive far away, cross hostile ground). Called instead of the default travel; must leave the bot IN the hunt zone. For a baby whose home point is unreachable-safely (crystal relocation is unreliable) — e.g. switch to a strong job, walk, switch back.
         public Func<bool>? Done;                                    // optional exit condition (e.g. all farm items collected)
         public Func<CancellationToken, Task>? OnKill;               // after each confirmed kill (e.g. log farm-item tallies)
@@ -148,8 +149,9 @@ public sealed class LevelGrind(
         {
             if (!Game.Zonelines.HasAuctionHouse(zoning.CurrentZone))
             {
-                Log($"traveling to {cfg.AhZone} for gear");
-                await zoning.GoTo(cfg.AhZone, ct);
+                string ahTown = Game.Zonelines.NearestAh(zoning.CurrentZone, cfg.AhZone);
+                Log($"traveling to {ahTown} for gear");
+                await zoning.GoTo(ahTown, ct);
             }
             // GIL RESERVE (user 2026-10-07: a player in their 20s counts as broke yet still has 10,000g+): armor
             // and accessories only spend gil ABOVE the reserve. The main-hand weapon (the biggest power step),
@@ -317,6 +319,7 @@ public sealed class LevelGrind(
             if (zoning.CurrentZone != ZoneNow() && zoning.CurrentZone != 0)
             {
                 if (cfg.Reunion is { } ru2) { Log($"out of {ZoneNowName()} — forcing a rally so the duo re-enters together"); ru2.Force(); continue; }
+                if (cfg.BeforeHuntTravel is { } bht) await bht(ZoneNow(), ct);
                 // RecoveryTravel hook: a fragile bot whose home point is across a hostile zone (baby BLM
                 // revives in Mhaura, must cross Buburimu) can't survive the return as its grind job and the
                 // crystal home-point relocation proved unreliable. When set, the brain owns the whole return

@@ -364,7 +364,8 @@ public static class BotHost
                     await Task.Delay(8000, ct);
                 }
                 caps.Perception.World.RevivedMs = caps.Perception.World.NowMs;   // homepoint revive = NO weakness on this server (only a healer Raise weakens)
-                Log.Always("[death] revived at home point");
+                caps.Perception.World.HomePointZone = caps.Perception.World.ZoneId;   // the revive warp has landed by now (zone flips before Dead clears)
+                Log.Always($"[death] revived at home point (zone {caps.Perception.World.ZoneId})");
             }
         }
         catch (OperationCanceledException) { }

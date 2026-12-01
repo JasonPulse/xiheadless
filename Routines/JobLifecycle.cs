@@ -235,7 +235,7 @@ public sealed class JobLifecycle(
     {
         if (magic is null || !JobKits.FightsWithSpells(job) || JobKits.KnowsAttackSpell(job, LevelOf(job), magic)) return true;
         var g = cfg.GrindCfgFor(job);
-        string ahZone = _detectedNation is null ? g.AhZone : cfg.HomeCity;
+        string ahZone = Game.Zonelines.NearestAh(zoning.CurrentZone, _detectedNation is null ? g.AhZone : cfg.HomeCity);
         Log($"{JN(job)} {LevelOf(job)} knows no attack spell — buying one at the AH ({ahZone})");
         if (!Game.Zonelines.HasAuctionHouse(zoning.CurrentZone)) await zoning.GoTo(ahZone, ct);
         var keep = g.Keep;
@@ -275,13 +275,6 @@ public sealed class JobLifecycle(
     // boundaries so a single stint carries a baby up through the whole nursery to its `done`.
     async Task RunGrindStint(byte job, Func<bool> done, CancellationToken ct)
     {
-        // PROACTIVE home-point set: a stint begins right after the seesaw's job change (JobLeveling) or
-        // EnsureMain — both route through the HomeCity Mog House, so on a FRESH run the char is standing in
-        // the HomeCity, alive, here. Set the revive point NOW, before the first death — otherwise a stale
-        // distant default (e.g. BLM's farm-era Mhaura) sends every revive across a hostile-zone gauntlet, and
-        // the home point only got corrected AFTER a death dragged us back to Windurst (the re-trek death-loop).
-        // Self-gates on being in the HomeCity + a once-only flag, so field stints and later runs are no-ops.
-        await EnsureHomePointAtHomeCity(ct);
         while (!ct.IsCancellationRequested && !done())
         {
             var g = cfg.GrindCfgFor(job);
@@ -328,6 +321,10 @@ public sealed class JobLifecycle(
             // Inject the generic per-job kit when the brain left the sentinels in place; curated brains
             // (WarBrain/BlmBrain) keep their own rotations untouched.
             JobKits.Apply(g, job, combat, magic, p, cfg.Tag, inv, _upkeep);
+            // Revive near the hunt zone: a stint starts in the HomeCity (Mog House job change) and every death
+            // lands at the home point, so each return to the hunt zone first re-homes the revive point near it.
+            if (events is not null)
+                g.BeforeHuntTravel = (hz, c) => HomePointRoutines.EnsureNear(hz, p, nav, zoning, events, combat, c);
             // (The 2026-07-12 role-aware con caps were REVERTED: the death-loopers' real defect was fighting
             // with NO JOB KIT — a lvl-1 BRD that actually sings kills far above these caps (user). The kit
             // injection below is the fix; con bands stay as the brains tuned them.)
@@ -375,6 +372,7 @@ public sealed class JobLifecycle(
                     {
                         if (huntTarget is not (string hz, ushort hid) || zoning.CurrentZone == hid) return true;   // no target / already there
                         if (Game.Zonelines.Route(zoning.CurrentZone, hid) is null) return false;                   // genuinely unreachable -> caller solos
+                        if (g.BeforeHuntTravel is { } bht) await bht(hid, c);
                         await zoning.GoTo(hz, c);
                         return true;   // attempted; a long chocobo-less multi-hop trek may need more passes
                     },
@@ -543,29 +541,11 @@ public sealed class JobLifecycle(
             Log($"recovery: walking to {cfg.HomeCity}");
             await zoning.GoTo(cfg.HomeCity, ct);
         }
-        // Home-point at the HomeCity while we're here — piggybacks on this recovery (already at Windurst), no
-        // extra dangerous trek. Same flow the stint start uses proactively (see EnsureHomePointAtHomeCity).
-        await EnsureHomePointAtHomeCity(ct);
         // Enter a safe-gated zone (West Sarutabaruta) via Port Windurst, not the east goblin belt.
         Log($"recovery: heading to the active hunt zone {zone} ({id})");
         if (id == cfg.SafeGateZoneId && cfg.SafeGateVia != 0 && zoning.CurrentZone != cfg.SafeGateVia && zoning.CurrentZone != id)
             await zoning.ToZone(cfg.SafeGateVia, ct);
         await zoning.GoTo(zone, ct);
-    }
-
-    // Set the home point at the HomeCity crystal ONCE (flag-gated), reusing the shared HomePointRoutines.SetHere
-    // (do NOT re-fork it — it was just de-duplicated). No-op unless we're standing in the HomeCity: called both
-    // PROACTIVELY at stint start (fresh run, char just changed jobs in the HomeCity — set the revive point
-    // BEFORE the first death) and during recovery (the safe-job return lands us in the HomeCity anyway). Once
-    // set, every death resets HERE, adjacent to the gated hunt zones — user rule: home-point at a safe city
-    // near the hunt grounds, NOT the field or a stale distant default like BLM's farm-era Mhaura. Generic:
-    // reads cfg.HomeCity/HomeCityId, so it targets whatever nation-city a brain configures (Windurst by default).
-    async Task EnsureHomePointAtHomeCity(CancellationToken ct)
-    {
-        string lvlHpFlag = $"/tmp/xibot_lvlhp_{p.World.MyId:X}.done";
-        if (events is null || zoning.CurrentZone != cfg.HomeCityId || File.Exists(lvlHpFlag)) return;
-        Log($"setting home point at {cfg.HomeCity} (safe city near the hunt grounds)");
-        if (await HomePointRoutines.SetHere(p, nav, events, combat, cfg.HomeCityId, ct)) File.WriteAllText(lvlHpFlag, "set");
     }
 
     // A job already leveled high enough to cross hostile ground aggro-free (mobs ignore chars far above them).

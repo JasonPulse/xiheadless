@@ -42,16 +42,5 @@ public static class JobRoutines
     }
 
     // Closest Mog House city to `from` by BFS hop count over the zone graph (0 if none reachable).
-    static ushort NearestMogHouseCity(ushort from)
-    {
-        ushort best = 0; int bestHops = int.MaxValue;
-        foreach (var c in MogHouseCities)
-        {
-            if (c == from) return c;
-            var route = Game.Zonelines.Route(from, c);
-            if (route is null) continue;
-            if (route.Count < bestHops) { bestHops = route.Count; best = c; }
-        }
-        return best;
-    }
+    static ushort NearestMogHouseCity(ushort from) => Game.Zonelines.Nearest(from, MogHouseCities);
 }
