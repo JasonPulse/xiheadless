@@ -425,6 +425,9 @@ public static class PacketParsers
         // Zone id at offset 48. Reflect it as-is (including 0) — masking a 0 hid that a homepoint with no
         // home point set warps the char into zone-0 limbo. ZoneNo=0 here = unset home point / limbo.
         if (b.Length >= 52) w.ZoneId = (ushort)U32(b, 48);
+        // Zoning while KO'd is only ever the home-point warp, so this zone IS the revive point. Recorded with the
+        // zone flip itself: a brain sees the new zone and heads back to its hunt zone before the death handler's poll.
+        if (w.MaxHp > 0 && w.Hpp == 0) w.HomePointZone = w.ZoneId;
         // THE ZONE-IN EVENT ID RIDES THIS PACKET (server s2c 0x00A: EventPara@100 = currentEvent->eventId,
         // set whenever onZoneIn returns a cutscene — the same branch that logs the char in at status=4/
         // ANIMATION_EVENT). This is what the retail client reads; we blind-swept KnownBlockers for months
