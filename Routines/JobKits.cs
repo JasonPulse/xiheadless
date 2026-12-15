@@ -25,6 +25,11 @@ public static class JobKits
         (4631, Spell.Dia, true), (4636, Spell.Banish, true), (4666, Spell.Paralyze, true),
         (4767, Spell.Stone, true), (4777, Spell.Water, true), (4762, Spell.Aero, true), (4862, Spell.Blind, true),
         (4752, Spell.Fire, true), (4757, Spell.Blizzard, true), (4772, Spell.Thunder, true),   // BLM 13/17/21 nukes
+        // Tier-II nukes (scroll = 4608 + spell id; SpellLevels gates each to its job level: BLM 26-46, RDM 35+).
+        // The kit stopped at tier I, so Droben (BLM 33, 10k gil) still nuked with Stone I and lost every con-3
+        // fight: 14 kills, 81 deaths in a session (2026-12-15). CastBestNuke already picks the strongest known.
+        (4768, Spell.StoneII, true), (4778, Spell.WaterII, true), (4763, Spell.AeroII, true),
+        (4753, Spell.FireII, true), (4758, Spell.BlizzardII, true), (4773, Spell.ThunderII, true),
         (4838, Spell.Bio, true), (4853, Spell.Drain, true),   // BLM/RDM 10 Bio; DRK pulls with Bio 15, drains at 10
         // BRD songs ARE its spells (user: lvl-1s with no songs were red flags) — SpellLevels filters to BRD.
         (4976, Spell.FoeRequiem, true), (4986, Spell.ArmysPaeon, true),

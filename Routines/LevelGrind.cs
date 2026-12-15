@@ -42,7 +42,6 @@ public sealed class LevelGrind(
         // In-place bag clearing (inv.SellAllJunk) for farms where drops must keep landing but a vendor trip
         // would strand the party (e.g. the duo in Buburimu). Checked before SellJunkWhenFull; rate-limited.
         public Func<CancellationToken, Task>? OnBagFull;
-        public Func<CancellationToken, Task> OnRestock = _ => Task.CompletedTask;   // post-sell, at the vendor with fresh gil
         public string[] SkipMobNames = CombatRoutines.SleepLockMobs;   // universal hazards only — the sanctioned sleep-lock pair by default
         public Func<CancellationToken, Task> OnSetup = _ => Task.CompletedTask;     // one-time, after zone-in
         public static readonly Func<uint, CancellationToken, Task> NoPull = (_, _) => Task.CompletedTask;
@@ -103,6 +102,88 @@ public sealed class LevelGrind(
 
     void Log(string m) => XiHeadless.Log.Auto($"[{cfg.Tag}] {m}");
 
+    // Level-aware sell-keep: with a GearTable, superseded gear tiers become sellable so old gear is
+    // offloaded on upgrade (else the bag pins every tier -> the stuck-MNK clog). The extras = the non-gear
+    // keepables (seals/quest items) so those always survive. No table -> the static cfg.Keep as before.
+    System.Collections.Generic.IReadOnlySet<ushort> SellKeep()
+    {
+        if (cfg.GearTable is not { } t) return cfg.Keep;
+        var keepExtras = cfg.Keep.Except(t.Select(g => g.item)).ToArray();
+        var keep = new HashSet<ushort>();
+        foreach (int lvl in cfg.GearLevels?.Invoke() ?? new[] { (int)p.World.MainJobLevel })
+            keep.UnionWith(GearRoutines.KeepForLevel(t, lvl, keepExtras, inv.Has));
+        return keep;
+    }
+    Task<int> SellJunk(CancellationToken c) => ShopRoutines.SellNearby(shop, nav, zoning, inv, p, SellKeep(), c);
+
+    // Last travelling gear trip this process (job, time): a Party day buys before the fleet day, and its solo
+    // fallback re-enters RunAsync for the same job minutes later; that second trip to the AH would buy nothing.
+    static (byte job, long ms) _lastGearTrip;
+
+    /// The AH gear pass: buy the table's pieces, equip them, stock ammo/tools/travel powders. travel=true rides
+    /// to the nearest AH first (session start, and Party days before the fleet day: they used to skip it, so a
+    /// party-heavy bot never bought gear); travel=false only shops if already standing in an AH town (after a
+    /// sell trip, with fresh drop money).
+    public async Task BuyGear(bool travel, CancellationToken ct)
+    {
+        if (cfg.BuyItems.Length == 0) return;
+        if (!Game.Zonelines.HasAuctionHouse(zoning.CurrentZone))
+        {
+            if (!travel) return;
+            if (_lastGearTrip.job == p.World.MainJob && Environment.TickCount64 - _lastGearTrip.ms < 30 * 60_000) return;
+            string ahTown = Game.Zonelines.NearestAh(zoning.CurrentZone, cfg.AhZone);
+            Log($"traveling to {ahTown} for gear");
+            await zoning.GoTo(ahTown, ct);
+        }
+        if (travel) _lastGearTrip = (p.World.MainJob, Environment.TickCount64);
+        // GIL RESERVE (user 2026-10-07: a player in their 20s counts as broke yet still has 10,000g+): gear
+        // only spends gil ABOVE the reserve, with the exemptions at the budget line below; spell scrolls and
+        // consumables are exempt too. Bots used to spend every gil on gear the moment they
+        // had it (Raedra: 9,934 -> 94 on one buy pass), leaving the fleet at a few hundred gil.
+        long reserve = GilReserve(CharLevel());
+        // Scrolls/consumables first, then the wearable tiers BEST FIRST (once one lands, the tiers below it drop
+        // out of the keep set and are skipped: buy the best piece listed, never climb every tier), then the
+        // future pieces cheapest first.
+        int lvlNow = p.World.MainJobLevel;
+        var tierOf = (cfg.GearTable ?? Array.Empty<(ushort item, byte slot, byte lvl)>())
+            .GroupBy(g => g.item).ToDictionary(g => g.Key, g => (int)g.Min(x => x.lvl));
+        var buyOrder = cfg.BuyItems.OrderBy(i => !tierOf.TryGetValue(i, out var l) ? (0, 0) : l <= lvlNow ? (1, -l) : (2, l));
+        foreach (var item in buyOrder)
+        {
+            if (ct.IsCancellationRequested) return;
+            // Never re-buy a piece we've outgrown: the level-aware keep (current best + future tiers) is the
+            // buy filter too. Raedra sold its leather after the Beetle upgrade and its buy list asked for the
+            // leather again the next session (2026-10-16).
+            if (cfg.GearTable?.Any(g => g.item == item) == true && !SellKeep().Contains(item)) continue;
+            // The reserve guards upgrades and pieces bought ahead. Exempt: a weapon wearable now (the biggest power
+            // step) and a wearable piece for a slot we have nothing in. Without the empty-slot exemption every bot
+            // under 10k skipped even a 270-gil hairpin, so Gralou and Nekia (WHM 25/26, 145-188 gil) fought naked
+            // and died 40+ times a session (2026-12-15). Future weapons now wait on the reserve like future armor.
+            var entry = cfg.GearTable?.FirstOrDefault(g => g.item == item) ?? default;
+            bool wearableNow = entry.item != 0 && entry.lvl <= lvlNow;
+            bool slotEmpty = wearableNow
+                && !cfg.GearTable!.Any(g => g.slot == entry.slot && g.lvl <= lvlNow && inv.Has(g.item));
+            bool exempt = entry.item == 0 || (wearableNow && (entry.slot == EquipSlot.Main || slotEmpty));
+            uint budget = exempt ? uint.MaxValue : (uint)Math.Max(0L, (long)p.World.Gil - reserve);
+            await ShopRoutines.BuyItem(ah, p, inv, item, cfg.Keep, SellJunk, ct, budget);
+        }
+        // Put the new pieces ON now, before anything sells: the funding sale that follows (powders) ran
+        // while the old leather was still worn, so the superseded set couldn't be sold.
+        await cfg.Equip(ct);
+        // Ranged jobs: buy a full 12-stack of quivers (each opens to 99 arrows = ~1,188/session, ~1 bag
+        // slot until opened). AmmoRoutines opens them on demand in the loop. Reuses BuyAtLeast (powders).
+        if (cfg.AmmoQuiver != 0)
+            await ShopRoutines.BuyAtLeast(ah, p, inv, cfg.AmmoQuiver, 12, cfg.Keep, SellJunk, ct);
+        // NIN reagent (Shihei) stocked here in the RELIABLE session-start buy, not only the post-sell pass: that
+        // fires after a bag-full sell at an AH, which a death-spiralling NIN never reaches, so Utsusemi never
+        // came online and it died 36x (Mesae, user 2026-09-16). Same BuyAtLeast path as ammo.
+        if (cfg.ToolStack != 0 && cfg.ToolCount > 0)
+            await ShopRoutines.BuyAtLeast(ah, p, inv, cfg.ToolStack, cfg.ToolCount, cfg.Keep, SellJunk, ct);
+        // Travel stock (powders) only for characters that can't ride yet; a few, within the reserve.
+        if (StealthRoutines.NeedsTravelStock(p))
+            await StealthRoutines.EnsureStock(ah, p, inv, StealthRoutines.TravelStock, cfg.Keep, SellJunk, ct, reserve);
+    }
+
     public async Task RunAsync(CancellationToken ct)
     {
         await Task.Delay(3000, ct);
@@ -130,68 +211,8 @@ public sealed class LevelGrind(
 
         await cfg.OnSetup(ct);
 
-        // Level-aware sell-keep: with a GearTable, superseded gear tiers become sellable so old gear is
-        // offloaded on upgrade (else the bag pins every tier -> the stuck-MNK clog). keepExtras = the non-gear
-        // keepables (seals/quest items) so those always survive. No table -> the static cfg.Keep as before.
-        var keepExtras = cfg.GearTable is { } gt ? cfg.Keep.Except(gt.Select(g => g.item)).ToArray() : Array.Empty<ushort>();
-        System.Collections.Generic.IReadOnlySet<ushort> SellKeep()
-        {
-            if (cfg.GearTable is not { } t) return cfg.Keep;
-            var keep = new HashSet<ushort>();
-            foreach (int lvl in cfg.GearLevels?.Invoke() ?? new[] { (int)p.World.MainJobLevel })
-                keep.UnionWith(GearRoutines.KeepForLevel(t, lvl, keepExtras, inv.Has));
-            return keep;
-        }
-        Task<int> SellJunk(CancellationToken c) => ShopRoutines.SellNearby(shop, nav, zoning, inv, p, SellKeep(), c);
-
-        // 1) Optional: gear up from the AH, then carry it to the hunt zone.
-        if (cfg.BuyItems.Length > 0)
-        {
-            if (!Game.Zonelines.HasAuctionHouse(zoning.CurrentZone))
-            {
-                string ahTown = Game.Zonelines.NearestAh(zoning.CurrentZone, cfg.AhZone);
-                Log($"traveling to {ahTown} for gear");
-                await zoning.GoTo(ahTown, ct);
-            }
-            // GIL RESERVE (user 2026-10-07: a player in their 20s counts as broke yet still has 10,000g+): armor
-            // and accessories only spend gil ABOVE the reserve. The main-hand weapon (the biggest power step),
-            // spell scrolls and consumables are exempt. Bots used to spend every gil on gear the moment they
-            // had it (Raedra: 9,934 -> 94 on one buy pass), leaving the fleet at a few hundred gil.
-            long reserve = GilReserve(CharLevel());
-            // Scrolls/consumables first, then the wearable tiers BEST FIRST (once one lands, the tiers below it drop
-            // out of the keep set and are skipped: buy the best piece listed, never climb every tier), then the
-            // future pieces cheapest first.
-            int lvlNow = p.World.MainJobLevel;
-            var tierOf = (cfg.GearTable ?? Array.Empty<(ushort item, byte slot, byte lvl)>())
-                .GroupBy(g => g.item).ToDictionary(g => g.Key, g => (int)g.Min(x => x.lvl));
-            var buyOrder = cfg.BuyItems.OrderBy(i => !tierOf.TryGetValue(i, out var l) ? (0, 0) : l <= lvlNow ? (1, -l) : (2, l));
-            foreach (var item in buyOrder)
-            {
-                if (ct.IsCancellationRequested) return;
-                // Never re-buy a piece we've outgrown: the level-aware keep (current best + future tiers) is the
-                // buy filter too. Raedra sold its leather after the Beetle upgrade and its buy list asked for the
-                // leather again the next session (2026-10-16).
-                if (cfg.GearTable?.Any(g => g.item == item) == true && !SellKeep().Contains(item)) continue;
-                bool armor = cfg.GearTable?.Any(g => g.item == item && g.slot != EquipSlot.Main) ?? false;
-                uint budget = armor ? (uint)Math.Max(0L, (long)p.World.Gil - reserve) : uint.MaxValue;
-                await ShopRoutines.BuyItem(ah, p, inv, item, cfg.Keep, SellJunk, ct, budget);
-            }
-            // Put the new pieces ON now, before anything sells: the funding sale that follows (powders) ran
-            // while the old leather was still worn, so the superseded set couldn't be sold.
-            await cfg.Equip(ct);
-            // Ranged jobs: buy a full 12-stack of quivers (each opens to 99 arrows = ~1,188/session, ~1 bag
-            // slot until opened). AmmoRoutines opens them on demand in the loop. Reuses BuyAtLeast (powders).
-            if (cfg.AmmoQuiver != 0)
-                await ShopRoutines.BuyAtLeast(ah, p, inv, cfg.AmmoQuiver, 12, cfg.Keep, SellJunk, ct);
-            // NIN reagent (Shihei) stocked here in the RELIABLE session-start buy, not OnRestock: OnRestock only
-            // fires after a bag-full sell at an AH, which a death-spiralling NIN never reaches, so Utsusemi never
-            // came online and it died 36x (Mesae, user 2026-09-16). Same BuyAtLeast path as ammo.
-            if (cfg.ToolStack != 0 && cfg.ToolCount > 0)
-                await ShopRoutines.BuyAtLeast(ah, p, inv, cfg.ToolStack, cfg.ToolCount, cfg.Keep, SellJunk, ct);
-            // Travel stock (powders) only for characters that can't ride yet; a few, within the reserve.
-            if (StealthRoutines.NeedsTravelStock(p))
-                await StealthRoutines.EnsureStock(ah, p, inv, StealthRoutines.TravelStock, cfg.Keep, SellJunk, ct, reserve);
-        }
+        // 1) Gear up from the AH, then carry it to the hunt zone.
+        await BuyGear(travel: true, ct);
 
         // 2) Reach the hunt zone. Path mode travels solo; fixed-zone mode with a Reunion defers entry to the
         //    rally protocol below (the duo crosses TOGETHER — a solo march into a party zone is the old desync).
@@ -381,7 +402,7 @@ public sealed class LevelGrind(
                 Log($"bag at {before} items — selling drops at nearest vendor for gil");
                 nav.Stop();
                 int sold = await SellJunk(ct);
-                await cfg.OnRestock(ct);
+                await BuyGear(travel: false, ct);   // fresh drop money: shop if this vendor town has the AH
                 if (sold <= 0) _noSellFloor = before;   // sold nothing -> don't re-trek until real drops arrive
                 continue;
             }
@@ -605,8 +626,24 @@ public sealed class LevelGrind(
             // Pet first (BST): a petless pet job gets its pet before this pull, then re-picks a target.
             if (!underAttack && cfg.PetUp is { } petUp && await petUp(40f, ct)) continue;
 
-            // Ranged opener (WHM Dia) — no-op for melee.
-            if (!underAttack) await cfg.Pull(mob.Id, ct);
+            // Ranged opener (WHM Dia, BLM Stone, DRK Bio): walk into casting range FIRST, then cast. The pull
+            // only fired when the target already stood within ~18y; the rest were walked into melee unopened,
+            // so a BLM pulled 7 of ~100 fights and started each one being clawed (Droben, 2026-12-15).
+            if (!underAttack && !ReferenceEquals(cfg.Pull, Config.NoPull))
+            {
+                if (p.DistanceTo(mob.X, mob.Z) > PullApproach)
+                {
+                    nav.Follow(mob.Id);
+                    for (int i = 0; i < 80 && !ct.IsCancellationRequested; i++)
+                    {
+                        if (mob.Hpp == 0 || combat.Dead || (p.World.NowMs - mob.LastSeenMs) > 20000
+                            || p.DistanceTo(mob.X, mob.Z) <= PullApproach) break;
+                        await Task.Delay(250, ct);
+                    }
+                    nav.Stop();
+                }
+                await cfg.Pull(mob.Id, ct);
+            }
 
             // Close to melee. Bail if we die en route or lose the target.
             nav.Follow(mob.Id);
@@ -671,6 +708,7 @@ public sealed class LevelGrind(
 
     /// The CHARACTER's level for wealth purposes: its highest job, not the job it's playing right now. A SMN 37
     /// levelling its sub as BLM 1 had a reserve of 0 and spent 14,814 -> 4,056 gil (Grobro, week of 2026-10-09).
+    const float PullApproach = 15f;   // inside every brain's spell-pull range (SpellPull 18y, WHM Dia 20y)
     int CharLevel() => Math.Max((int)p.World.MainJobLevel, p.World.JobLevels.Values.DefaultIfEmpty(0).Max());
 
     /// Gil a character keeps in hand rather than spend on armor: ramps 1,000 per level from 10, 10,000 from 20.

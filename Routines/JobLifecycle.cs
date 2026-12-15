@@ -366,6 +366,9 @@ public sealed class JobLifecycle(
                 else { var zn = Game.HuntZones.ZoneFor(g.HomeNation, p.World.MainJobLevel); huntTarget = Game.Zonelines.Resolve(zn) is { } zid ? (zn, zid) : null; }
                 pg.CampHint = huntTarget is (string cz, ushort _) ? Game.HuntZones.CampFor(g.HomeNation, cz) : null;
                 pg.PrepareTravel = c => StealthRoutines.PrepareTravel(nav, inv, p, c);
+                // Gear up first, as a solo day does. Party days rode straight to the hunt zone, so a party-heavy
+                // bot never shopped: Gralou (WHM 25) and Shokou (RUN 28) partied naked/weaponless 2026-12-14.
+                await new LevelGrind(p, nav, combat, zoning, gear, ah, delivery, inv, shop, g).BuyGear(travel: true, ct);
                 await FleetDay.Run(p, combat, party, chat, magic, nav, lifecycle, new FleetDay.Hooks
                 {
                     GoToHuntZone = async c =>

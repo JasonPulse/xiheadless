@@ -7,8 +7,10 @@ namespace XiHeadless.Brains;
 ///      pure walk-and-talk, but the final trial HALVES HP/MP. TODO(BLOCKED): the Adoulin zones have no
 ///      overland edge from the mainland (ship route) — coded but blocked until ship routing exists.
 ///   3. Seesaw: level RUN main / WAR sub (JobLeveling switches whenever WAR < ceil(RUN/2)).
-/// Weapon: the unlock's own Sowilo Claymore (20781, RUN-only great sword, wearable from 1) carries the
-/// whole bracket — no great-sword purchases needed. Great Sword skill 4; WAR phases keep the Great Axe.
+/// Weapon: the unlock's own Sowilo Claymore (20781, RUN-only great sword, wearable from 1), then AH great
+/// swords from 10. A GM-granted RUN never gets the Sowilo, and with no great sword in the table Shokou fought
+/// RUN 28 with its creation Onion Sword (great sword skill 0, 0 kills / 80 deaths a session, 2026-12-14).
+/// Great Sword skill 4; WAR phases keep the Great Axe.
 /// Gear: network-gnomes "Rune Fencer" guide lv1-29 bracket (light DD armor), ids verified vs the server
 /// DB (the guide's Kampf set is WAR/PLD-only there, so the Beetle+1 line is the 21-29 body instead).
 public sealed class RunBrain(
@@ -30,6 +32,7 @@ public sealed class RunBrain(
         (12696, EquipSlot.Hands, 7),   // Leather Gloves
         (12824, EquipSlot.Legs, 7),    // Leather Trousers
         (12952, EquipSlot.Feet, 7),    // Leather Highboots
+        (16583, EquipSlot.Main, 10),   // Claymore (AH, ~544g; RUN in its job mask)
         (12432, EquipSlot.Head, 10),   // Faceguard
         (12560, EquipSlot.Body, 10),   // Scale Mail
         (12944, EquipSlot.Feet, 10),   // Scale Greaves
@@ -41,6 +44,7 @@ public sealed class RunBrain(
         (12912, EquipSlot.Legs, 16),   // Bone Subligar +1
         (13225, EquipSlot.Waist, 18),  // Brave Belt
         (15486, EquipSlot.Back, 18),   // Breath Mantle
+        (16589, EquipSlot.Main, 20),   // Two-Handed Sword (~2,367g)
         (13061, EquipSlot.Neck, 21),   // Spike Necklace
         (13326, EquipSlot.Ear1, 21),   // Beetle Earring +1
         (13827, EquipSlot.Head, 21),   // Beetle Mask +1
@@ -50,7 +54,10 @@ public sealed class RunBrain(
         (13119, EquipSlot.Neck, 24),   // Tiger Stole
         (13631, EquipSlot.Back, 24),   // Nomad's Mantle
         (14260, EquipSlot.Legs, 25),   // Republic Subligar
+        (16594, EquipSlot.Main, 27),   // Inferno Sword (~3,488g)
         (13366, EquipSlot.Ear2, 29),   // Dodge Earring
+        (16584, EquipSlot.Main, 36),   // Mythril Claymore (~5,250g)
+        (16590, EquipSlot.Main, 41),   // Greatsword (~6,758g)
     };
 
     // Full arc (sub WAR->30, unlock, seesaw RUN/WAR) via the shared JobLifecycle — brain = config only.

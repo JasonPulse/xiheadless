@@ -33,12 +33,6 @@ public sealed class WhmBrain(
     const ushort MelampusStaff = 18605; // staff lv29 (cure potency)
     const ushort PeacockCharm  = 13056; // neck lv33 (acc)
     const ushort HolyMaul      = 17080; // club lv38 (MND+3)
-    static readonly HashSet<ushort> Keep = new()
-        { AshClub, ChestnutClub, BrassHairpin, BattleGloves,
-          SilverHairpin, BaronsSaio, BaronsSlops, GarrisonHose, PixieMace, HolyPhial,
-          DevoteesMitts, SeersTunic, SeersPumps, MelampusStaff, PeacockCharm, HolyMaul, 1126, 1127,
-          // Rare/EX quest items are still droppable — never sell/drop them on solo vendor trips either.
-          QuestDefs.WildRabbitTail, QuestDefs.CupOfDhalmelSaliva, QuestDefs.BloodyRobe };
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -53,7 +47,7 @@ public sealed class WhmBrain(
             await sjq.Advance(ct);
 
         // Full arc via the shared JobLifecycle: WHM is a basic job, leveled SOLO + self-funding (no seesaw
-        // partner — SubJob 0). BuildCfg keeps every WHM-specific hook (self-funding restock, Dia pull, Cure
+        // partner — SubJob 0). BuildCfg keeps every WHM-specific hook (Dia pull, Cure
         // self-heal/post-kill heal); JobLifecycle adds the level-gated nursery + baby phase + safe recovery.
         await new JobLifecycle(p, nav, combat, zoning, gear, ah, delivery, inv, shop, jobs, quests, trade, events,
             new JobLifecycle.Config
@@ -67,53 +61,22 @@ public sealed class WhmBrain(
     {
         HomeNation = HomeNation,
         AhZone = AhZone,
-        BuyItems = new[] { AshClub },   // buy essentials upfront; the spell scrolls are JobKits' (it skips known spells)
+        // The shared gear-table buy (session start, Party days, after sell trips), like every other brain. The old
+        // hand ladder only shopped after a full-bag sell and wanted 2,500-5,000 gil per 270-785 gil piece, so a
+        // dying WHM never bought armor (Gralou/Nekia: 1 item at lvl 25/26). Scrolls are appended by JobKits.
+        BuyItems = GearRoutines.BuyList(GearTable).ToArray(),
+        GearTable = GearTable,
         Keep = Keep,
         Equip = Equip,
         WepSkillForLevel = _ => ClubSkill,
         ConMin = 2, ConMax = 4,                                // lvl-1 cons everything EvenMatch; cap at 4
         SellJunkWhenFull = true, SellAtItems = 18,             // SELL DROPS to fund upgrades (no grants)
-        OnRestock = Restock,
         Pull = Pull,
         EmergencyHeal = EmergencyHeal,
         PostKillHeal = PostKillHeal,
         RestHpTrigger = 55, RestHpTarget = 85, RestMpPct = 25, // rest mostly for HP; post-kill Cure handles the rest
         Tag = "whm",
     };
-
-    // Self-funding shopping, run after a sell trip (standing in the AH town with fresh drop money). Buy each
-    // unowned, level-appropriate upgrade we can afford; BuyItem bids a ladder up to our gil so it won't
-    // overspend, and the thresholds just skip obviously-broke attempts. Cheapest/most-impactful first.
-    async Task Restock(CancellationToken ct)
-    {
-        if (!Game.Zonelines.HasAuctionHouse(zoning.CurrentZone)) return;   // sold at a non-AH vendor — buy next trip
-        await Buy(AshClub, 1, 400, ct);
-        await Buy(BrassHairpin, 10, 2500, ct);
-        await Buy(BattleGloves, 14, 2000, ct);
-        await Buy(ChestnutClub, 16, 2500, ct);
-        // 18-38 guide bracket (see consts) — each purchase gated on level + a gil floor so early trips
-        // don't blow the budget on gear it can't wear yet.
-        await Buy(SilverHairpin, 20, 3000, ct);
-        await Buy(BaronsSaio, 20, 3000, ct);
-        await Buy(BaronsSlops, 20, 3000, ct);
-        await Buy(PixieMace, 24, 3500, ct);
-        await Buy(HolyPhial, 26, 3000, ct);
-        await Buy(DevoteesMitts, 27, 3500, ct);
-        await Buy(SeersTunic, 29, 4000, ct);
-        await Buy(SeersPumps, 29, 3500, ct);
-        await Buy(MelampusStaff, 29, 4000, ct);
-        await Buy(PeacockCharm, 33, 5000, ct);
-        await Buy(HolyMaul, 38, 5000, ct);
-        await Equip(ct);
-    }
-
-    async Task Buy(ushort id, int minLevel, uint minGil, CancellationToken ct)
-    {
-        if (p.World.MainJobLevel < minLevel || p.World.Gil < minGil) return;
-        if (inv.Has(id)) return;   // already own
-        Log.Info($"[whm] restock: buying {id} (gil {p.World.Gil})");
-        await ShopRoutines.BuyItem(ah, p, inv, id, Keep, ShopRoutines.NoFree, ct);
-    }
 
     // (item, slot, min level) — ascending per slot, so the best wearable OWNED piece wins per slot
     // (EquipSet skips unowned; the server ignores over-level). The old hand-rolled inv.Has ladder is gone.
@@ -135,6 +98,10 @@ public sealed class WhmBrain(
         (PeacockCharm, EquipSlot.Neck, 33),
         (HolyMaul, EquipSlot.Main, 38),
     };
+    // Declared AFTER GearTable: static initializers run in source order.
+    static readonly HashSet<ushort> Keep = GearRoutines.KeepSet(GearTable, 1126, 1127,
+        // Rare/EX quest items are still droppable — never sell/drop them on solo vendor trips either.
+        QuestDefs.WildRabbitTail, QuestDefs.CupOfDhalmelSaliva, QuestDefs.BloodyRobe);
 
     async Task Equip(CancellationToken ct)
     {
