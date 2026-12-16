@@ -20,6 +20,18 @@
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
   </ItemGroup>
 
+  <!-- FLEET IMAGE: built by the .NET SDK (dotnet publish -t:PublishContainer), no Docker and no Docker Hub.
+       CI passes -p:RuntimeIdentifiers="linux-x64;linux-arm64" for the amd64+arm64 index (see .github/workflows).
+       Base is mcr.microsoft.com/dotnet/runtime:9.0, the app lands in /app, and it runs as root like the old
+       Dockerfile image. The fleet pods run `exec dotnet /app/XiHeadless.dll`. Navmeshes mount at runtime. -->
+  <PropertyGroup>
+    <ContainerRepository>jasonpulse/xiheadless</ContainerRepository>
+    <ContainerUser>root</ContainerUser>
+  </PropertyGroup>
+  <ItemGroup>
+    <ContainerPort Include="8088" Type="tcp" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="DotRecast.Detour" Version="2026.1.3" />
   </ItemGroup>
