@@ -25,8 +25,8 @@ jobs:
       # One amd64 + arm64 index, tagged latest and sha-<short sha> (the same tags as the old Docker build).
       - name: Build and push the image
         env:
-          DOTNET_CONTAINER_REGISTRY_UNAME: ${{ github.actor }}
-          DOTNET_CONTAINER_REGISTRY_PWD: ${{ secrets.GITHUB_TOKEN }}
+          DOTNET_CONTAINER_PUSH_REGISTRY_UNAME: ${{ github.actor }}
+          DOTNET_CONTAINER_PUSH_REGISTRY_PWORD: ${{ secrets.GITHUB_TOKEN }}
         run: >-
           dotnet publish XiHeadless.csproj -c Release -t:PublishContainer
           -p:ContainerRegistry=ghcr.io
