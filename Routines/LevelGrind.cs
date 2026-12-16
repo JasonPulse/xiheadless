@@ -121,9 +121,9 @@ public sealed class LevelGrind(
     static (byte job, long ms) _lastGearTrip;
 
     /// The AH gear pass: buy the table's pieces, equip them, stock ammo/tools/travel powders. travel=true rides
-    /// to the nearest AH first (session start, and Party days before the fleet day: they used to skip it, so a
-    /// party-heavy bot never bought gear); travel=false only shops if already standing in an AH town (after a
-    /// sell trip, with fresh drop money).
+    /// to the nearest AH first (grind start). Party days never call it: gear and skill-ups are Upkeep-day work
+    /// (user 2026-12-16). travel=false only shops if already standing in an AH town (after a sell trip, with
+    /// fresh drop money).
     public async Task BuyGear(bool travel, CancellationToken ct)
     {
         if (cfg.BuyItems.Length == 0) return;
