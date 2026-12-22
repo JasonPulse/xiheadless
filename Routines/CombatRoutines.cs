@@ -22,6 +22,15 @@ public static class CombatRoutines
     /// equipped, our skill and job). Not a brain's "which weapon at this level" guess: Mesae (NIN 29, no katana
     /// on) fired Blade: Teki 34x for nothing, and the logout defense always picked the H2H Combo (2026-11-18).
     /// Archery/Marksmanship WS only for a shooter with ammo on. Null until the server lists one.
+    /// The skill id of the melee weapon actually IN HAND, for the skill-up checks: read off the same server list
+    /// (0x0AC is built from the equipped weapon), falling back to the brain's level guess only before the weapon
+    /// has any weapon skill (skill under 5). The guess alone drifted from the hand: WAR sub stints read Great Axe
+    /// (0) while swinging a scythe at 51, so Laedo (WAR 17) hunted lv1-6 bees for zero XP; Rosia (RNG 34) read
+    /// Dagger (0) with an axe at 94 (2026-12-22).
+    public static byte MeleeSkillInHand(WorldState w, Func<byte, byte> brainGuess, byte lvl) =>
+        Actions.Ws.Values.Where(ws => ws.Type is not (25 or 26) && w.CanUseWs((ushort)ws.Ws))
+            .Select(ws => (byte?)ws.Type).FirstOrDefault() ?? brainGuess(lvl);
+
     public static WeaponSkill? BestWeaponSkill(WorldState w, bool ranged)
     {
         bool shoot = ranged && w.Equipped.ContainsKey(EquipSlot.Ammo);

@@ -291,7 +291,7 @@ public sealed class JobLifecycle(
                 // with club skill 0 is pinned in the lowest nursery on zero-XP mobs all game). Same rule as
                 // the con-floor skip in JobKits (user 2026-07-31), except a WHM upkeep day, which skills the club.
                 if (lvl < 5 || JobKits.SkipsMeleeSkillup(job, lvl, _upkeep)) return lvl;
-                int wep = gear.SkillLevel(g.WepSkillForLevel(lvl));
+                int wep = gear.SkillLevel(CombatRoutines.MeleeSkillInHand(p.World, g.WepSkillForLevel, lvl));
                 // Only drop the zone for SEVERE lag (skill below the character level). The old wep < lvl*2
                 // trigger fired even at skill == level, so Laedo (scythe 18 at lvl 18) was STILL dropped to
                 // EffectiveLevel 13 -> East Sarutabaruta (lv1-8 mobs, all con-0), stuck at 18 forever. A char

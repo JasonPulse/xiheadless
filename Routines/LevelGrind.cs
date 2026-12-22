@@ -579,7 +579,7 @@ public sealed class LevelGrind(
                 // equipped weapon's skill lags far under level (cap ~= level*3; trigger at < level*2), take
                 // EASY PREY like a real player skilling up: accuracy is skill-driven, low cons still give
                 // skill-ups, and the mode self-clears as the skill catches the trigger line.
-                int wepSkillNow = gear.SkillLevel(cfg.WepSkillForLevel(p.World.MainJobLevel));
+                int wepSkillNow = gear.SkillLevel(CombatRoutines.MeleeSkillInHand(p.World, cfg.WepSkillForLevel, p.World.MainJobLevel));
                 if (!preferred && !cfg.SkipMeleeSkillup && wepSkillNow < p.World.MainJobLevel * 2 && p.World.MainJobLevel >= 5)
                 {
                     // Mild lag keeps the con-1 floor (Easy Prey = skill-ups AND a trickle of XP). But SEVERE lag,
