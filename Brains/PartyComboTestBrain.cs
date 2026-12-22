@@ -9,7 +9,7 @@ namespace XiHeadless.Brains;
 /// Zone/con: the puller's Consider gates pulls, so a level-mismatched trio may dry-pull — that's a finding.
 public sealed class PartyComboTestBrain(
     IPerception p, INavigation nav, ICombat combat, IZoning zoning, IGear gear, IParty party, IChat chat,
-    IMagic magic, IJobChange jobs, ILifecycle lifecycle) : IBrain
+    IMagic magic, IJobChange jobs, ILifecycle lifecycle, IInventory inv) : IBrain
 {
     // Tahrongi Canyon (123): a real Windurst-adjacent hunt zone with live mobs (unlike the Woods plaza).
     const string HuntZone = "Tahrongi_Canyon";
@@ -33,7 +33,7 @@ public sealed class PartyComboTestBrain(
         };
         Routines.JobKits.Apply(g, p.World.MainJob, combat, magic, p, "partytest", null);
 
-        var pg = new Routines.PartyGrind(p, combat, magic, nav, gear, chat, g, "partytest");
+        var pg = new Routines.PartyGrind(p, combat, magic, nav, gear, inv, chat, g, "partytest");
         var plan = new Routines.SessionPlan.Plan(
             Routines.SessionPlan.DayMode.Party, DateTime.UtcNow, DateTime.UtcNow.AddMinutes(PlanMinutes));
 

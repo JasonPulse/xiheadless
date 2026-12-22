@@ -8,7 +8,7 @@ namespace XiHeadless.Routines;
 /// pull, Lullaby at camp), and everyone kills the camp mob through the ONE shared KillRoutine. Healers top
 /// the party between fights. Movement is destinations-only; all mechanics stay in KillRoutine/NavRoutines.
 public sealed class PartyGrind(IPerception p, ICombat combat, IMagic? magic, INavigation nav, IGear gear,
-                               IChat chat, LevelGrind.Config g, string tag)
+                               IInventory inv, IChat chat, LevelGrind.Config g, string tag)
 {
     (float x, float z)? _camp;    // the announcer's own anchor, chosen on its first beat
     /// The hunting ground the camp should sit beside (the curated leg camp). The group FORMS elsewhere (a Survival
@@ -84,28 +84,27 @@ public sealed class PartyGrind(IPerception p, ICombat combat, IMagic? magic, INa
                     return;
                 }
             }
-            await KillRoutine.Fight(combat, p, nav, gear, mob, fightCon: 3, new KillRoutine.Hooks
-            {
-                // The party's TANK holds hate: Provoke whenever it's up, then the job kit. Provoke lived only in
+            var hooks = g.KillHooks();
+            // The party's TANK holds hate: Provoke whenever it's up, then the job kit. Provoke lived only in
                 // the PLD kit, so a voted NIN tank pulled, then let the RNG eat the wasp to 13% (2026-10-07).
                 // PEEL first: a mob hitting a party member gets the Provoke, not our own target (the PLD
-                // provoked its bat while a Midnight_Wings killed the RDM healer, 2026-10-07).
-                UseAbilities = role == PartyRoles.Role.Tank
-                    ? async (m, c2, t) =>
-                    {
-                        var loose = LooseOnMember();
-                        if (await combat.UseAbility(Ability.Provoke, loose?.Id ?? m, t))
-                        { Log.Info($"[{tag}] Provoke {(loose is null ? "(hold)" : $"peels '{loose.Name}' off a member")}"); return; }
-                        await g.UseAbilities(m, c2, t);
-                    }
-                    : g.UseAbilities,
-                EmergencyHeal = g.EmergencyHeal, Tag = tag,
-            }, breakOffHpp: 0, ct);
+            // provoked its bat while a Midnight_Wings killed the RDM healer, 2026-10-07).
+            if (role == PartyRoles.Role.Tank)
+                hooks.UseAbilities = async (m, c2, t) =>
+                {
+                    var loose = LooseOnMember();
+                    if (await combat.UseAbility(Ability.Provoke, loose?.Id ?? m, t))
+                    { Log.Info($"[{tag}] Provoke {(loose is null ? "(hold)" : $"peels '{loose.Name}' off a member")}"); return; }
+                    await g.UseAbilities(m, c2, t);
+                };
+            await KillRoutine.Fight(combat, p, nav, gear, mob, fightCon: 3, hooks, breakOffHpp: 0, ct);
             return;
         }
 
         // Between fights: heal pass, then puller pulls / members hold station and rest.
         if (role == PartyRoles.Role.Healer && await HealPass(ct)) return;
+        // Ranged jobs keep an arrow stack equipped, as the solo grind does (party days never opened a quiver).
+        if (g.Ranged) await AmmoRoutines.EnsureArrows(inv, gear, p, g.AmmoQuiver, g.AmmoArrow, tag, ct);
         // Pet jobs pet up between fights, from where they stand (no walking off camp).
         if (g.PetUp is { } petUp && await petUp(0f, ct)) return;
         if (iAmPuller) { await PullNext(camp, st, ct); return; }
@@ -160,10 +159,7 @@ public sealed class PartyGrind(IPerception p, ICombat combat, IMagic? magic, INa
     }
 
     // Fight back if jumped mid-walk (members heading to station): the one shared KillRoutine defense.
-    Task<bool> Defend(CancellationToken ct) => KillRoutine.DefendSelf(combat, p, nav, gear, new KillRoutine.Hooks
-    {
-        UseAbilities = g.UseAbilities, EmergencyHeal = g.EmergencyHeal, Tag = tag,
-    }, ct);
+    Task<bool> Defend(CancellationToken ct) => KillRoutine.DefendSelf(combat, p, nav, gear, g.KillHooks(), ct);
 
     // Casters + healers sit at the announced caster camp; everyone else holds the melee camp.
     static (float x, float z) MyStation(PartyRoles.Role role, (float x, float z) camp,

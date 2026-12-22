@@ -130,7 +130,7 @@ public sealed class JobLifecycle(
         if (chat is { } gmChat)               // GM-warp fallback for zones the walk/chocobo graph can't reach (Kazham/expansion)
             zoning.WarpFallback = (zid, c) => GmGrant.RequestTravel(p, gmChat, zid, cfg.Tag, c);
         // Every travel leg fights back when jumped (the one shared KillRoutine), instead of walking on to a KO.
-        zoning.Defend = c => KillRoutine.DefendSelf(combat, p, nav, gear, new KillRoutine.Hooks { Tag = cfg.Tag }, c);
+        zoning.Defend = c => KillRoutine.DefendSelf(combat, p, nav, gear, _stintCfg?.KillHooks() ?? new KillRoutine.Hooks { Tag = cfg.Tag }, c);
         var seesaw = new JobLeveling(p, jobs, zoning);
         // UPKEEP day (user 2026-10-27): farm gil on the MAIN job, the one that earns, instead of leveling the sub.
         _upkeep = SessionPlan.ForToday(p.World.MyId, cfg.MainJob).Mode == SessionPlan.DayMode.Upkeep;
@@ -223,7 +223,8 @@ public sealed class JobLifecycle(
         Log($"nation detected: {nation} — nursery/home-city swapped from the Windurst defaults (home={cfg.HomeCity})");
     }
 
-    Nation? _detectedNation;   // non-null when ApplyDetectedNation swapped away from the Windurst defaults
+    Nation? _detectedNation;
+    LevelGrind.Config? _stintCfg;   // the running stint's kit-applied grind config: the travel-leg defense fights with it   // non-null when ApplyDetectedNation swapped away from the Windurst defaults
 
     bool _upkeep;   // farming gil on the main for the rest of the session (Upkeep day, or a caster phase too broke for its spells)
 
@@ -321,6 +322,7 @@ public sealed class JobLifecycle(
             // Inject the generic per-job kit when the brain left the sentinels in place; curated brains
             // (WarBrain/BlmBrain) keep their own rotations untouched.
             JobKits.Apply(g, job, combat, magic, p, cfg.Tag, inv, _upkeep);
+            _stintCfg = g;   // travel legs fight back with this stint's kit (zoning.Defend)
             // Revive near the hunt zone: a stint starts in the HomeCity (Mog House job change) and every death
             // lands at the home point, so each return to the hunt zone first re-homes the revive point near it.
             if (events is not null)
@@ -347,7 +349,7 @@ public sealed class JobLifecycle(
                 && SessionPlan.ForToday(p.World.MyId, cfg.MainJob).Mode == SessionPlan.DayMode.Party)
             {
                 Log($"PARTY day (lvl {p.World.MainJobLevel}) — grouping up in the hunt zone");
-                var pg = new PartyGrind(p, combat, magic, nav, gear, chat, g, cfg.Tag);
+                var pg = new PartyGrind(p, combat, magic, nav, gear, inv, chat, g, cfg.Tag);
                 // The plan handed to FleetDay carries the EFFECTIVE session end (BotHost's 2-6h clamp), so
                 // the ENDAT group-convergence protocol aims at the real logout, not the raw seeded day-end.
                 // Use SessionEndUtc DIRECTLY — it IS the authoritative clamped end. The old MIN() against
@@ -366,6 +368,8 @@ public sealed class JobLifecycle(
                 else { var zn = Game.HuntZones.ZoneFor(g.HomeNation, p.World.MainJobLevel); huntTarget = Game.Zonelines.Resolve(zn) is { } zid ? (zn, zid) : null; }
                 pg.CampHint = huntTarget is (string cz, ushort _) ? Game.HuntZones.CampFor(g.HomeNation, cz) : null;
                 pg.PrepareTravel = c => StealthRoutines.PrepareTravel(nav, inv, p, c);
+                // Ranged jobs walk in with arrows ON: the walk to the forming spot is where they get jumped.
+                if (g.Ranged) await AmmoRoutines.EnsureArrows(inv, gear, p, g.AmmoQuiver, g.AmmoArrow, cfg.Tag, ct);
                 await FleetDay.Run(p, combat, party, chat, magic, nav, lifecycle, new FleetDay.Hooks
                 {
                     GoToHuntZone = async c =>
@@ -388,10 +392,7 @@ public sealed class JobLifecycle(
                     MeetSpot = huntTarget is (string mz, ushort mid) && Game.HuntZones.CampFor(g.HomeNation, mz) is var hint
                         && Game.SurvivalGuides.Nearest(mid, hint?.x ?? 0, hint?.z ?? 0) is { } sg ? (sg.x, sg.z) : null,
                     PrepareTravel = c => StealthRoutines.PrepareTravel(nav, inv, p, c),
-                    Defend = c => KillRoutine.DefendSelf(combat, p, nav, gear, new KillRoutine.Hooks
-                    {
-                        UseAbilities = g.UseAbilities, EmergencyHeal = g.EmergencyHeal, Tag = cfg.Tag,
-                    }, c),
+                    Defend = c => KillRoutine.DefendSelf(combat, p, nav, gear, g.KillHooks(), c),
                     SoloGrind = c => new LevelGrind(p, nav, combat, zoning, gear, ah, delivery, inv, shop, g).RunAsync(c),
                     PartyGrind = (pp, c) => pg.Beat(pp, c),
                     Tag = cfg.Tag,

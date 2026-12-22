@@ -81,6 +81,14 @@ public sealed class LevelGrind(
         public Func<bool>? Done;                                    // optional exit condition (e.g. all farm items collected)
         public Func<CancellationToken, Task>? OnKill;               // after each confirmed kill (e.g. log farm-item tallies)
         public string Tag = "bot";                                  // log prefix
+
+        /// The fight hooks for THIS job's kit: every fight (solo, party, fight-back on a walk) builds them here.
+        /// The copies used to be hand-built per caller and drifted: party fights and every walk defense dropped
+        /// Ranged, so an RNG never fired a shot on a Party day (Rosia: 0 kills, 93 deaths, 2026-12-20).
+        public KillRoutine.Hooks KillHooks() => new()
+        {
+            UseAbilities = UseAbilities, EmergencyHeal = EmergencyHeal, LedgePull = LedgePull, Ranged = Ranged, Tag = Tag,
+        };
     }
 
     readonly HashSet<uint> _skip = new();
@@ -239,14 +247,7 @@ public sealed class LevelGrind(
         };
         var roam = new RoamController(nav, p, combat, roamCfg);
 
-        var killHooks = new KillRoutine.Hooks
-        {
-            UseAbilities = cfg.UseAbilities,
-            EmergencyHeal = cfg.EmergencyHeal,
-            LedgePull = cfg.LedgePull,
-            Ranged = cfg.Ranged,
-            Tag = cfg.Tag,
-        };
+        var killHooks = cfg.KillHooks();
 
         // Seed the roam memory from GENERATED spawn data for this zone: clusters of mobs in our engage band
         // (mob level ≈ [char-5, char-1] cons ~2-4) plus the brain's droppers at any level. Re-seeded on every

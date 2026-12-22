@@ -209,10 +209,11 @@ public static class JobKits
                     await TryMeleeJa();
                     return;
 
-                // ---- DARK KNIGHT: Bio opened the pull (Apply wires it). In a party, Drain on its 60s recast: the
-                // DRK's own HP comes back off the mob instead of out of the healer's MP (user 2026-11-19).
+                // ---- DARK KNIGHT: Bio opened the pull (Apply wires it). Drain on its 60s recast, solo and in a party:
+                // the DRK's own HP comes back off the mob (user 2026-11-19). It was party-only, so a solo DRK fought at
+                // 94% MP and lost (Laedo, DRK 34: zero Drains all week, 2026-12-22).
                 case Job.Drk:
-                    if (magic is not null && w.PartyMembers.Count > 0 && w.NowMs - lastDrainMs > 60_000
+                    if (magic is not null && w.NowMs - lastDrainMs > 60_000
                         && magic.CastHighest(SpellLine.Drain, mob))
                     { lastDrainMs = w.NowMs; Log.Info($"[{tag}] Drain"); await Task.Delay(3000, ct); return; }
                     await TryMeleeJa();
