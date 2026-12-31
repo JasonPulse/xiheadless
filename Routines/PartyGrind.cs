@@ -34,7 +34,10 @@ public sealed class PartyGrind(IPerception p, ICombat combat, IMagic? magic, INa
     // beat: -1 objects thousands of times (Grabu/Kougrou, 2026-08-30), then a con-5 Goblin_Gambler 6,000x
     // in one party day while the in-band cranes behind it got 0 kills (Gamae, 2026-10-05).
     readonly Dictionary<uint, long> _grabFailMs = new();   // mob -> when a pull on it failed or was dirty (3-min cool-off)
-    readonly RoamController _cons = new(nav, p, combat, new RoamController.Config { ConMin = 1, ConMax = g.ConMax, Tag = tag });
+    // PARTY CON BAND (user 2026-12-31): a party fights Even Match to Tough. The brain's band is SOLO prey (Decent
+    // Challenge and below at lv20+); pulling it on a Party day had duos farming con-3 skinks all session.
+    const int PartyConMin = 4, PartyConMax = 5;   // server scale: 4 EvenMatch, 5 Tough
+    readonly RoamController _cons = new(nav, p, combat, new RoamController.Config { ConMin = PartyConMin, ConMax = PartyConMax, Tag = tag });
     long _dryPullMs, _gateLogMs, _scanLogMs;  // dry-pull log throttle; gate log throttle
     int _pullHeading;             // rotating roam-out heading (deg) for finding mobs beyond view range
     ((float x, float z) camp, (float x, float z) casters)? _myStations;   // announcer's SELF-VIEW: a bot
@@ -250,7 +253,7 @@ public sealed class PartyGrind(IPerception p, ICombat combat, IMagic? magic, INa
 
         var target = p.Nearest(e => e.IsMob && e.Hpp == 100 && CombatRoutines.NotObject(e)
             && e.ClaimId == 0                                          // someone else's claim can't be pulled
-            && (_cons.KnownCon(e.Id) is not int kc || (kc >= 1 && kc <= g.ConMax))   // out-of-band never re-picked this level
+            && (_cons.KnownCon(e.Id) is not int kc || (kc >= PartyConMin && kc <= PartyConMax))   // out-of-band never re-picked this level
             && (!_grabFailMs.TryGetValue(e.Id, out var gf) || p.World.NowMs - gf > 180_000)   // failed grab: retry later, not every beat
             && !CombatRoutines.SleepLockMobs.Any(n => e.Name.Contains(n, StringComparison.OrdinalIgnoreCase))
             && Geometry.Dist2D(e.X, e.Z, camp.x, camp.z) > 16f      // never the camp bubble; no outer cap —
@@ -294,15 +297,16 @@ public sealed class PartyGrind(IPerception p, ICombat combat, IMagic? magic, INa
         }
         _dryPullMs = 0;
         int con = await _cons.ConsiderCached(target.Id, ct);
-        if (con < 1 || con > g.ConMax)
+        if (con < PartyConMin || con > PartyConMax)
         {
-            Log.Info($"[{tag}] pull candidate '{target.Name}' rejected: con={con} (want 1-{g.ConMax})");
+            Log.Info($"[{tag}] pull candidate '{target.Name}' rejected: con={con} (want {PartyConMin}-{PartyConMax})");
             return;   // con is the sole arbiter; the cache keeps it out of selection until we level
         }
 
-        // CLEAN PULL (the shared RoamController gate): no in-band-or-tougher neighbor within 16y of the target.
-        // A Moon_Bat pull brought two linked bats and killed the PLD tank under three attackers (2026-10-07).
-        if (!await _cons.CleanPull(target, null, ct, dirtyCon: g.ConMax))
+        // CLEAN PULL (the shared RoamController gate): no Decent-Challenge-or-tougher neighbor within 16y of the
+        // target. A Moon_Bat pull brought two linked bats and killed the PLD tank under three attackers (2026-10-07);
+        // a con-3 skink beside a Wight jumped the BRD puller on the walk out and killed it (2026-12-31).
+        if (!await _cons.CleanPull(target, null, ct, dirtyCon: PartyConMin - 1))
         { _grabFailMs[target.Id] = p.World.NowMs; return; }
 
         Log.Info($"[{tag}] pulling '{target.Name}' (con {con}) at {p.DistanceTo(target.X, target.Z):F0}y from me, {Geometry.Dist2D(target.X, target.Z, camp.x, camp.z):F0}y from camp");

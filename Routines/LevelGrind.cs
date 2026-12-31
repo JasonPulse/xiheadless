@@ -23,6 +23,7 @@ public sealed class LevelGrind(
         public Func<CancellationToken, Task> Equip = _ => Task.CompletedTask;  // re-run on level-up
         public Func<byte, byte> WepSkillForLevel = _ => 1;  // skill id of the weapon equipped at this level
         public int ConMin = 2, ConMax = 2;        // con band to engage
+        public bool Upkeep;                       // Upkeep day (gear + skill-ups): the solo ceiling drops one tier
         // SENTINEL defaults (shared statics, not fresh lambdas): JobLifecycle reference-compares against
         // these to know a brain wired NO kit, and injects the generic JobKits rotation for the job.
         public static readonly Func<uint, int, CancellationToken, Task> NoAbilities = (_, _, _) => Task.CompletedTask;
@@ -703,9 +704,15 @@ public sealed class LevelGrind(
 
     // SOLO CON CEILING (user 2026-10-16): from about lv20 an Even Match is a losing solo fight without massive gear,
     // so a solo grinder tops out at Decent Challenge there. Server scale (charutils EMobDifficulty): 0 TooWeak,
-    // 1 IncrediblyEasyPrey, 2 EasyPrey, 3 DecentChallenge, 4 EvenMatch, 5 Tough. Party pulls keep the brain's band.
+    // 1 IncrediblyEasyPrey, 2 EasyPrey, 3 DecentChallenge, 4 EvenMatch, 5 Tough. Party pulls use PartyGrind's band.
+    // UPKEEP days (user 2026-12-31) are gear and skill-up days, not exp days: one tier easier than a Solo day, so
+    // Easy Prey at lv20+ (upkeep bots were picking Decent Challenge skinks in Sauromugue and dying to them).
     const int DecentChallenge = 3;
-    int SoloConMax() => p.World.MainJobLevel >= 20 ? Math.Min(cfg.ConMax, DecentChallenge) : cfg.ConMax;
+    int SoloConMax()
+    {
+        int max = p.World.MainJobLevel >= 20 ? Math.Min(cfg.ConMax, DecentChallenge) : cfg.ConMax;
+        return cfg.Upkeep ? Math.Max(cfg.ConMin, max - 1) : max;
+    }
 
     /// The CHARACTER's level for wealth purposes: its highest job, not the job it's playing right now. A SMN 37
     /// levelling its sub as BLM 1 had a reserve of 0 and spent 14,814 -> 4,056 gil (Grobro, week of 2026-10-09).

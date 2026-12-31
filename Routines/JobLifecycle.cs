@@ -322,6 +322,7 @@ public sealed class JobLifecycle(
             // Inject the generic per-job kit when the brain left the sentinels in place; curated brains
             // (WarBrain/BlmBrain) keep their own rotations untouched.
             JobKits.Apply(g, job, combat, magic, p, cfg.Tag, inv, _upkeep);
+            g.Upkeep = _upkeep;   // the solo ceiling drops a tier on an upkeep stint
             _stintCfg = g;   // travel legs fight back with this stint's kit (zoning.Defend)
             // Revive near the hunt zone: a stint starts in the HomeCity (Mog House job change) and every death
             // lands at the home point, so each return to the hunt zone first re-homes the revive point near it.
