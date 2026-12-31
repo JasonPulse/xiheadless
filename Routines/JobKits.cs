@@ -139,7 +139,10 @@ public static class JobKits
             {
                 if (con < 2) return false;
                 foreach (var ab in MeleeJas)
+                {
+                    if (ab == Ability.Berserk && job is Job.Pld or Job.Run) continue;   // tanks keep their defense
                     if (await combat.UseAbility(ab, mob, ct)) { Log.Info($"[{tag}] {ab}"); return true; }
+                }
                 return false;
             }
 
@@ -299,11 +302,12 @@ public static class JobKits
     }
 
     // Signature offensive/self JAs across the melee jobs (each no-ops unless the char's job/level holds it):
-    // MNK Boost/Focus/Dodge, SAM Meditate/Third Eye, DRK Last Resort, THF (SA solo), DRG Jump/High Jump,
-    // BST no early JA needed, RNG Sharpshot, NIN —, PLD Sentinel late, WAR handled by its curated brain.
+    // SAM Hasso/Meditate/Third Eye, a /WAR sub's Berserk, MNK Boost/Focus/Dodge, DRK Last Resort, THF (SA solo),
+    // DRG Jump/High Jump, RNG Sharpshot, PLD Sentinel late, WAR handled by its curated brain. The two buffs lead:
+    // a SAM 34 never raised Hasso and no /WAR sub ever Berserked (Nutha, 2026-12-31).
     static readonly Ability[] MeleeJas =
     {
-        Ability.Meditate, Ability.Jump, Ability.HighJump, Ability.Boost, Ability.Focus,
+        Ability.Hasso, Ability.Berserk, Ability.Meditate, Ability.Jump, Ability.HighJump, Ability.Boost, Ability.Focus,
         Ability.LastResort, Ability.SneakAttack, Ability.Sharpshot, Ability.Dodge, Ability.ThirdEye,
     };
 }
