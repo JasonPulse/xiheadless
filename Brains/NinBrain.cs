@@ -18,7 +18,7 @@ public sealed class NinBrain(
     const ushort UtsuIchiScroll = 4946;       // teaches Utsusemi: Ichi (spell 338); on the AH (the AH bot stocks it)
 
     // Ascending by level so later pieces override earlier ones in the same slot.
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (16914, EquipSlot.Main, 1),    // Kunai +1
         (16918, EquipSlot.Main, 7),    // Wakizashi +1
@@ -47,7 +47,7 @@ public sealed class NinBrain(
         (13061, EquipSlot.Neck, 21),   // Spike Necklace
         (15224, EquipSlot.Head, 24),   // Empress Hairpin
         (17777, EquipSlot.Main, 24),   // Hibari +1
-    };
+    }, Job.Nin, KatanaSkill);
 
     // Full arc (sub WAR->30, unlock, seesaw NIN/WAR) via the shared JobLifecycle — brain = config only.
     // CAVEAT (unchanged): the Korroloka qm2 examines spawn 3x Korroloka Leech NMs that must be killed

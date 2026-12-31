@@ -19,7 +19,7 @@ public sealed class BrdBrain(
     const string AhZone = "Windurst Woods";   // home-nation AH (char is Windurst)
 
     // Ascending by level so later (better) pieces override earlier ones in the same slot.
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (16753, EquipSlot.Main, 1),    // Ceremonial Dagger
         (12526, EquipSlot.Head, 1),    // Copper Hairpin +1
@@ -42,7 +42,7 @@ public sealed class BrdBrain(
         (13631, EquipSlot.Back, 24),   // Nomad's Mantle
         (13094, EquipSlot.Neck, 27),   // Flower Necklace (CHR)
         (16487, EquipSlot.Main, 38),   // Minstrel's Dagger
-    };
+    }, Job.Brd, DaggerSkill);
 
     // Full arc (sub WHM->30, unlock chain, seesaw BRD/WHM) via the shared JobLifecycle — brain = config only.
     // A Sheet of Parchment (917) for the Old Monument trade + stealth are stocked at the home AH, then the

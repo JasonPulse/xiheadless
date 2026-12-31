@@ -11,7 +11,7 @@ public sealed class RdmBrain(
     const string AhZone = "Windurst Woods";   // home-nation AH (char is Windurst)
 
     // Ascending by level so later (better) pieces override earlier ones in the same slot during Equip.
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (16610, EquipSlot.Main, 1),    // Wax Sword +1
         (12526, EquipSlot.Head, 1),    // Copper Hairpin +1
@@ -37,7 +37,7 @@ public sealed class RdmBrain(
         (13048, EquipSlot.Feet, 20),   // Mage's Sandals
         (15224, EquipSlot.Head, 24),   // Empress Hairpin
         (14025, EquipSlot.Hands, 27),  // Devotee's Mitts +1
-    };
+    }, Job.Rdm, SwordSkill);
 
     // Full arc via the shared JobLifecycle: RDM is a basic job (no unlock) — level it from 1 with a MNK sub
     // kept at half via the seesaw (MNK = hand-to-hand, so the sub needs no extra weapon). The level-gated

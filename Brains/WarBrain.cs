@@ -45,8 +45,9 @@ public sealed class WarBrain(IPerception p, INavigation nav, ICombat combat, IMa
     /// the level-aware sell (superseded tiers become sellable). The buy list used to stop at the lv7 leather, so
     /// a WAR 32 never bought the Beetle set or the Neckchopper its own equip pass wears.
     public static readonly (ushort item, byte slot, byte lvl)[] WarGear =
-        new (ushort item, byte slot, byte lvl)[] { (EarlyWeapon, EquipSlot.Main, 1), (Weapon, EquipSlot.Main, 5), (Weapon20, EquipSlot.Main, 20) }
-            .Concat(Armor).Concat(Armor21).OrderBy(g => g.lvl).ToArray();
+        GearRoutines.WithWeaponLadder(
+            new (ushort item, byte slot, byte lvl)[] { (EarlyWeapon, EquipSlot.Main, 1), (Weapon, EquipSlot.Main, 5), (Weapon20, EquipSlot.Main, 20) }
+                .Concat(Armor).Concat(Armor21).ToArray(), Job.War, WepSkill);
 
     // Full arc via the shared JobLifecycle: WAR is a basic job (no unlock) — level it from 1 with a MNK sub
     // kept at half via the seesaw (MNK = hand-to-hand, so the sub needs no extra weapon). The level-gated
@@ -87,8 +88,8 @@ public sealed class WarBrain(IPerception p, INavigation nav, ICombat combat, IMa
     /// equips the SAME set (its old EquipWarSet was a near-verbatim fork of this method).
     public static async Task EquipWarSet(IGear gear, IPerception p, CancellationToken ct, string tag = "war")
     {
-        // One main-hand weapon, chosen by level: Neckchopper at 20+, Butterfly Axe at 5+, else Onion Sword.
-        ushort weapon = p.World.MainJobLevel >= 20 ? Weapon20 : p.World.MainJobLevel >= 5 ? Weapon : EarlyWeapon;
+        // One main-hand weapon: the best great axe on the WAR ladder we own at this level, else the Onion Sword.
+        ushort weapon = GearRoutines.BestOwned(WarGear, EquipSlot.Main, p.World.MainJobLevel, i => gear.HasItem(i)) ?? EarlyWeapon;
         var set = new List<(byte slot, uint item)> { (EquipSlot.Main, weapon) };
         set.AddRange(Armor.Select(g => (g.slot, (uint)g.item)));
         set.AddRange(Armor21.Select(g => (g.slot, (uint)g.item)));   // after Armor: replaces lv7 pieces once wearable

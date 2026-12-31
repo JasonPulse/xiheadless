@@ -22,7 +22,7 @@ public sealed class CorBrain(
     const string AhZone = "Windurst Woods";   // home-nation AH (char is Windurst)
 
     // Ascending by level so later (better) pieces override earlier ones in the same slot.
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (16465, EquipSlot.Main, 1),    // Bronze Knife
         (12526, EquipSlot.Head, 1),    // Copper Hairpin +1
@@ -50,7 +50,7 @@ public sealed class CorBrain(
         (14434, EquipSlot.Body, 30),   // Noct Doublet +1
         (14333, EquipSlot.Legs, 30),   // Noct Brais +1
         (14207, EquipSlot.Feet, 30),   // Noct Gaiters +1
-    };
+    }, Job.Cor, DaggerSkill);
 
     // Full arc (sub RDM->30, unlock, seesaw COR/RDM) via the shared JobLifecycle — brain = config only.
     // TODO(BLOCKED): "Luck of the Draw" is in Aht Urhgan Whitegate (ToAU boat destination, no overland edge)

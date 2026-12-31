@@ -41,7 +41,7 @@ public sealed class ThfBrain(
     // The THF set with levels, in EQUIP order (later pieces override earlier ones in a slot): drives the
     // level-aware sell so outgrown daggers/leather are sold instead of hoarded (Fiabre, lv32, carried ~7k gil
     // of superseded gear). The Onion Sword stays kept as a starter weapon.
-    static readonly (ushort item, byte slot, byte lvl)[] ThfGear =
+    static readonly (ushort item, byte slot, byte lvl)[] ThfGear = GearRoutines.WithWeaponLadder(
         new (ushort item, byte slot, byte lvl)[]
         {
             (BronzeKnife, EquipSlot.Main, 1), (BlindDagger, EquipSlot.Main, 7), (BrassDagger, EquipSlot.Main, 9),
@@ -50,7 +50,7 @@ public sealed class ThfBrain(
         .Concat(WarBrain.Armor)
         .Concat(new (ushort item, byte slot, byte lvl)[] { (FeatherCollar, EquipSlot.Neck, 7), (BoneEarring, EquipSlot.Ear1, 16) })
         .Concat(WarBrain.Armor21)
-        .Concat(new (ushort item, byte slot, byte lvl)[] { (EmpressHairpin, EquipSlot.Head, 24) }).ToArray();
+        .Concat(new (ushort item, byte slot, byte lvl)[] { (EmpressHairpin, EquipSlot.Head, 24) }).ToArray(), Job.Thf, DaggerSkill);
 
     LevelGrind.Config GrindCfg(byte job)
     {
@@ -63,11 +63,13 @@ public sealed class ThfBrain(
             // Cheap-first so early gil buys the early bracket instead of stalling on a lv18 dagger bid.
             BuyItems = new ushort[] { BronzeKnife, BlindDagger, FeatherCollar, BrassDagger, Dagger, BoneEarring, Baselard, EmpressHairpin }
                 .Concat(WarBrain.Armor.Select(g => g.item))
-                .Concat(WarBrain.Armor21.Select(g => g.item)).ToArray(),
+                .Concat(WarBrain.Armor21.Select(g => g.item))
+                .Concat(GearRoutines.BuyList(ThfGear)).Distinct().ToArray(),   // + the dagger ladder past Baselard
             Keep = new HashSet<ushort>(new ushort[] { BronzeKnife, BlindDagger, BrassDagger, Dagger, Baselard,
                     FeatherCollar, BoneEarring, EmpressHairpin, OnionSword, 1126, 1127 }
                 .Concat(WarBrain.Armor.Select(g => g.item))
-                .Concat(WarBrain.Armor21.Select(g => g.item))),
+                .Concat(WarBrain.Armor21.Select(g => g.item))
+                .Concat(GearRoutines.BuyList(ThfGear))),
             GearTable = ThfGear,
             Equip = Equip,
             // WS follows the weapon we actually WEAR: MNK sub = hand-to-hand (1); THF = sword on the creation
@@ -85,12 +87,7 @@ public sealed class ThfBrain(
 
     // Best weapon we OWN and can wear (the guide's dagger ladder; creation Onion Sword as the broke fallback).
     ushort BestOwnedWeapon() =>
-        p.World.MainJobLevel >= 18 && inv.Has(Baselard) ? Baselard
-        : p.World.MainJobLevel >= 12 && inv.Has(Dagger) ? Dagger
-        : p.World.MainJobLevel >= 9 && inv.Has(BrassDagger) ? BrassDagger
-        : p.World.MainJobLevel >= 7 && inv.Has(BlindDagger) ? BlindDagger
-        : inv.Has(BronzeKnife) ? BronzeKnife
-        : OnionSword;
+        GearRoutines.BestOwned(ThfGear, EquipSlot.Main, p.World.MainJobLevel, inv.Has) ?? OnionSword;
 
     async Task Equip(CancellationToken ct)
     {

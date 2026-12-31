@@ -14,7 +14,7 @@ public sealed class PldBrain(
     const byte SwordSkill = 3;
     const string AhZone = "Windurst Woods";   // home-nation AH (char is Windurst)
 
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (15180, EquipSlot.Head, 1),    // Cache-nez
         (16279, EquipSlot.Neck, 3),    // Pile Chain
@@ -29,7 +29,7 @@ public sealed class PldBrain(
         (14863, EquipSlot.Hands, 29),  // Kampfhentzes
         (14332, EquipSlot.Legs, 29),   // Kampfdiechlings
         (15321, EquipSlot.Feet, 29),   // Kampfschuhs
-    };
+    }, Job.Pld, SwordSkill);
 
     // Full arc via JobLifecycle. The unlock chain runs in San d'Oria/Ordelle's, so stealth-trek there first.
     public async Task RunAsync(CancellationToken ct)

@@ -21,7 +21,7 @@ public sealed class BluBrain(
     static readonly ushort[] VesselItems = { 576, 503, 553 };
 
     // Ascending by level so later (better) pieces override earlier ones in the same slot.
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (16610, EquipSlot.Main, 1),    // Wax Sword +1
         (12526, EquipSlot.Head, 1),    // Copper Hairpin +1
@@ -44,7 +44,7 @@ public sealed class BluBrain(
         (14260, EquipSlot.Legs, 25),   // Republic Subligar
         (13609, EquipSlot.Back, 28),   // Wolf Mantle +1
         (16806, EquipSlot.Main, 30),   // Centurion's Sword
-    };
+    }, Job.Blu, SwordSkill);
 
     // Full arc (sub WAR->30, unlock, seesaw BLU/WAR) via the shared JobLifecycle — brain = config only.
     // TODO(BLOCKED): "An Empty Vessel" is in Aht Urhgan Whitegate, a ToAU boat destination with no overland

@@ -19,7 +19,7 @@ public sealed class DrkBrain(
 
     // Ascending by level so later pieces override earlier ones in the same slot.
     // (Flame Claymore 16588 is a lv13 GREAT SWORD alt — omitted: scythe is the trained skill.)
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (16637, EquipSlot.Main, 5),    // Deathbringer (scythe)
         (15351, EquipSlot.Feet, 7),    // Bounding Boots
@@ -37,7 +37,7 @@ public sealed class DrkBrain(
         (15224, EquipSlot.Head, 24),   // Empress Hairpin
         (14433, EquipSlot.Body, 25),   // Shade Harness +1
         (16784, EquipSlot.Main, 27),   // Frostreaper
-    };
+    }, Job.Drk, ScytheSkill);
 
     // Full arc (sub WAR->30, unlock, seesaw DRK/WAR) via the shared JobLifecycle — brain = config only.
     public Task RunAsync(CancellationToken ct) =>

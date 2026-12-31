@@ -16,7 +16,7 @@ public sealed class DncBrain(
     const string AhZone = "Windurst Woods";   // home-nation AH (char is Windurst)
 
     // Ascending by level so later (better) pieces override earlier ones in the same slot.
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (16465, EquipSlot.Main, 1),    // Bronze Knife
         (12526, EquipSlot.Head, 1),    // Copper Hairpin +1
@@ -43,7 +43,7 @@ public sealed class DncBrain(
         (13631, EquipSlot.Back, 24),   // Nomad's Mantle
         (16755, EquipSlot.Main, 28),   // Archer's Knife
         (13366, EquipSlot.Ear2, 29),   // Dodge Earring
-    };
+    }, Job.Dnc, DaggerSkill);
 
     // Full arc (sub WAR->30, unlock, seesaw DNC/WAR) via the shared JobLifecycle — brain = config only.
     // Stealth is stocked at the home AH and the brain stealth-treks to Upper Jeuno (the chain start) before

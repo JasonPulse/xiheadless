@@ -20,7 +20,7 @@ public sealed class PupBrain(
     const string AhZone = "Windurst Woods";   // home-nation AH (char is Windurst)
 
     // Ascending by level so later (better) pieces override earlier ones in the same slot.
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (17476, EquipSlot.Main, 1),    // Cat Baghnakhs +1
         (12526, EquipSlot.Head, 1),    // Copper Hairpin +1
@@ -40,7 +40,7 @@ public sealed class PupBrain(
         (16368, EquipSlot.Legs, 25),   // Herder's Subligar
         (16445, EquipSlot.Main, 30),   // Claws +1
         (15058, EquipSlot.Hands, 30),  // Combat Mittens +1
-    };
+    }, Job.Pup, H2HSkill);
 
     // Full arc (sub WAR->30, unlock, seesaw PUP/WAR) via the shared JobLifecycle — brain = config only.
     // The chain starts in Bastok Markets (reachable overland — stealth-trek there first). TODO(BLOCKED):

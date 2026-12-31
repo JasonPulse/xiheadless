@@ -80,7 +80,7 @@ public sealed class WhmBrain(
 
     // (item, slot, min level) — ascending per slot, so the best wearable OWNED piece wins per slot
     // (EquipSet skips unowned; the server ignores over-level). The old hand-rolled inv.Has ladder is gone.
-    static readonly (ushort item, byte slot, byte lvl)[] GearTable =
+    static readonly (ushort item, byte slot, byte lvl)[] GearTable = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (AshClub, EquipSlot.Main, 1),
         (BrassHairpin, EquipSlot.Head, 10),
@@ -97,7 +97,7 @@ public sealed class WhmBrain(
         (MelampusStaff, EquipSlot.Main, 29),
         (PeacockCharm, EquipSlot.Neck, 33),
         (HolyMaul, EquipSlot.Main, 38),
-    };
+    }, Job.Whm, ClubSkill);
     // Declared AFTER GearTable: static initializers run in source order.
     static readonly HashSet<ushort> Keep = GearRoutines.KeepSet(GearTable, 1126, 1127,
         // Rare/EX quest items are still droppable — never sell/drop them on solo vendor trips either.

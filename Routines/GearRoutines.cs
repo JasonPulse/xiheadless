@@ -52,6 +52,19 @@ public static class GearRoutines
         return (n, set.Count);
     }
 
+    /// A brain's gear table plus the generated weapon ladder for the job's fighting skill(s), ordered by level so
+    /// EquipByLevel's later-wins-per-slot equips the best owned tier and the AH pass buys the best wearable one.
+    /// Hand-written weapon lines stopped at lv12-27 while the fleet reached 30-47 (Nutha, SAM 34 on a lv12
+    /// Uchigatana +1: 16 kills, 101 deaths in a week, 2026-12-31). Items the table already lists are not repeated.
+    public static (ushort item, byte slot, byte lvl)[] WithWeaponLadder(
+        (ushort item, byte slot, byte lvl)[] table, byte job, params byte[] skills) =>
+        table.Concat(skills.SelectMany(sk => Game.WeaponLadder.For(job, sk)).Where(w => !table.Any(t => t.item == w.item)))
+             .OrderBy(g => g.lvl).ToArray();
+
+    /// The best weapon in `table` for `slot` that we own and can wear at `lvl` (the highest-level one), or null.
+    public static ushort? BestOwned((ushort item, byte slot, byte lvl)[] table, byte slot, int lvl, Func<ushort, bool> owned) =>
+        table.Where(g => g.slot == slot && g.lvl <= lvl && owned(g.item)).OrderBy(g => g.lvl).Select(g => (ushort?)g.item).LastOrDefault();
+
     /// AH buy list = every item in the gear table (ascending by level, cheapest-first).
     public static IEnumerable<ushort> BuyList((ushort item, byte slot, byte lvl)[] table) => table.Select(g => g.item);
 

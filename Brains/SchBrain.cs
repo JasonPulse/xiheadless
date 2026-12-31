@@ -19,7 +19,7 @@ public sealed class SchBrain(
     const string AhZone = "Windurst Woods";   // home-nation AH (char is Windurst)
 
     // Ascending by level so later (better) pieces override earlier ones in the same slot.
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (17087, EquipSlot.Main, 1),    // Maple Wand +1
         (12526, EquipSlot.Head, 1),    // Copper Hairpin +1
@@ -42,7 +42,7 @@ public sealed class SchBrain(
         (14427, EquipSlot.Body, 29),   // Seer's Tunic +1
         (14328, EquipSlot.Legs, 29),   // Seer's Slacks +1
         (15316, EquipSlot.Feet, 29),   // Seer's Pumps +1
-    };
+    }, Job.Sch, ClubSkill);
 
     // Full arc (sub WHM->30, unlock, seesaw SCH/WHM) via the shared JobLifecycle — brain = config only.
     // 12 Rolanberries (4365) for the Tucker trade + stealth are stocked at the home AH, then the brain

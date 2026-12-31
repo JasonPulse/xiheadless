@@ -25,7 +25,7 @@ public sealed class BlmBrain(
     // BLM-wearable against the server item_equipment.sql job-mask (BLM = bit 3). Ascending by level so the best
     // owned piece wins per slot. BLM had NO gear table at all before — Droben grinded to 21 stark naked
     // (0 equipped, user-observed via the char viewer 2026-08-27).
-    internal static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    internal static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (17024, EquipSlot.Main, 1),    // Ash Club (club, lv1)
         (12526, EquipSlot.Head, 1),    // Copper Hairpin +1
@@ -44,7 +44,7 @@ public sealed class BlmBrain(
         (14025, EquipSlot.Hands, 27),  // Devotee's Mitts +1
         (14427, EquipSlot.Body, 29),   // Seer's Tunic +1
         (15316, EquipSlot.Feet, 29),   // Seer's Pumps +1
-    };
+    }, Job.Blm, ClubSkill);
 
     // Full arc via the shared JobLifecycle: basic BLM leveled as BLM/WHM (WHM enables self-Cure + safe-job
     // recovery). The level-gated nursery (a lv9 BLM dies net-zero in Tahrongi — the plan keeps it in West/East

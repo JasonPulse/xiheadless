@@ -21,7 +21,7 @@ public sealed class SamBrain(
 
     // SAM-specific pieces (ascending by level); the low-level body/hands/legs/feet come from the
     // job-shared WarBrain.Armor leather set (reused like ThfBrain does — never forked).
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (17811, EquipSlot.Main, 10),   // Katayama Ichimonji
         (15351, EquipSlot.Feet, 7),    // Bounding Boots
@@ -34,7 +34,7 @@ public sealed class SamBrain(
         (14314, EquipSlot.Legs, 21),   // Garrison Hose
         (13326, EquipSlot.Ear1, 21),   // Beetle Earring +1
         (15224, EquipSlot.Head, 24),   // Empress Hairpin
-    };
+    }, Job.Sam, GreatKatanaSkill);
 
     // Quest materials — never sell (Oriental Steel 1151, Bomb Steel 1152, Sacred Branch 1153,
     // Sacred Sprig 1198, Hatchet 1021).

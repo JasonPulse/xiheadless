@@ -23,7 +23,7 @@ public sealed class RunBrain(
     const string AhZone = "Windurst Woods";   // home-nation AH (char is Windurst)
 
     // Ascending by level so later (better) pieces override earlier ones in the same slot.
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (20781, EquipSlot.Main, 1),    // Sowilo Claymore (quest reward — AH won't have it; equips once owned)
         (12526, EquipSlot.Head, 1),    // Copper Hairpin +1
@@ -58,7 +58,7 @@ public sealed class RunBrain(
         (13366, EquipSlot.Ear2, 29),   // Dodge Earring
         (16584, EquipSlot.Main, 36),   // Mythril Claymore (~5,250g)
         (16590, EquipSlot.Main, 41),   // Greatsword (~6,758g)
-    };
+    }, Job.Run, GreatSwordSkill);
 
     // Full arc (sub WAR->30, unlock, seesaw RUN/WAR) via the shared JobLifecycle — brain = config only.
     // TODO(BLOCKED): "Children of the Rune" is in Eastern Adoulin (no overland edge — ship route) — the

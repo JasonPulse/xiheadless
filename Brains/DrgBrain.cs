@@ -24,7 +24,7 @@ public sealed class DrgBrain(
 
     // DRG-specific pieces (ascending by level); low-level body/hands/legs/feet come from the job-shared
     // WarBrain.Armor leather set (reused like ThfBrain does — never forked).
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (16862, EquipSlot.Main, 1),    // Harpoon +1
         (13014, EquipSlot.Feet, 7),    // Leaping Boots
@@ -39,7 +39,7 @@ public sealed class DrgBrain(
         (15224, EquipSlot.Head, 24),   // Empress Hairpin
         (14260, EquipSlot.Legs, 25),   // Republic Subligar
         (12567, EquipSlot.Body, 27),   // Steam Scale Mail
-    };
+    }, Job.Drg, PolearmSkill);
 
     // Full arc (sub WAR->30, unlock, seesaw DRG/WAR) via the shared JobLifecycle — brain = config only.
     // A Pickaxe (605) is stocked at the home AH for the Maze of Shakhrami excavation trade. CAVEAT

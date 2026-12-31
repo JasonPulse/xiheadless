@@ -21,7 +21,7 @@ public sealed class BstBrain(
     const string AhZone = "Windurst Woods";   // home-nation AH (char is Windurst)
 
     // Ascending by level so later pieces override earlier ones in the same slot.
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (16640, EquipSlot.Main, 1),    // Bronze Axe
         // BODY/LEGS/FEET 1-24 (was EMPTY until the lv25 Shade set — a torso/leg/foot-naked BST died 22x,
@@ -67,7 +67,7 @@ public sealed class BstBrain(
         (15319, EquipSlot.Feet, 25),   // Shade Leggings +1
         (16672, EquipSlot.Main, 26),   // Tigerhunter
         (13094, EquipSlot.Neck, 27),   // Flower Necklace
-    };
+    }, Job.Bst, AxeSkill);
 
     // Full arc (sub WHM->30, unlock chain, seesaw BST/WHM) via the shared JobLifecycle — brain = config only.
     // CAVEAT (unchanged): the prereqs (Chocobo's Wounds feed cooldowns; Save My Son's NIGHT-only examine)

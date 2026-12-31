@@ -23,7 +23,7 @@ public sealed class RngBrain(
     const string AhZone = "Windurst Woods";   // home-nation AH (char is Windurst)
 
     // Ascending by level so later pieces override earlier ones in the same slot.
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         (16640, EquipSlot.Main, 1),    // Bronze Axe
         (17175, EquipSlot.Ranged, 1),  // Shortbow +1
@@ -54,7 +54,7 @@ public sealed class RngBrain(
         (14133, EquipSlot.Feet, 24),   // Winged Boots +1
         (12765, EquipSlot.Hands, 27),  // Wonder Mitts
         (16755, EquipSlot.Main, 28),   // Archer's Knife (dagger — WS skill flips at 28)
-    };
+    }, Job.Rng, ArcherySkill);
 
     // Full arc (sub WAR->30, unlock, seesaw RNG/WAR) via the shared JobLifecycle — brain = config only.
     // CAVEAT (unchanged): the quest's Old Sabertooth must die UNTOUCHED from its own poison; the KillWith(0,1)

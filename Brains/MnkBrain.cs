@@ -21,7 +21,7 @@ public sealed class MnkBrain(
     // Main is ALWAYS hand-to-hand (MNK's bread and butter): Cesti -> Knuckles -> Patas -> Cross-Counters ->
     // Sainti -> Baghnakhs lines. AH-buying is capped at BuyMaxLevel (below); the 56+ AF/drop/HQ/relic tier
     // here is for EQUIP-when-owned (quests/drops), not purchase.
-    static readonly (ushort item, byte slot, byte lvl)[] Gear =
+    static readonly (ushort item, byte slot, byte lvl)[] Gear = GearRoutines.WithWeaponLadder(new (ushort item, byte slot, byte lvl)[]
     {
         // ---- weapon (H2H) ----
         (16385, EquipSlot.Main, 1),    // Cesti
@@ -108,7 +108,7 @@ public sealed class MnkBrain(
         (17296, EquipSlot.Ammo, 1),    // Pebble
         (17298, EquipSlot.Ammo, 35),   // Tathlum
         (19212, EquipSlot.Ammo, 70),   // Black Tathlum
-    };
+    }, Job.Mnk, H2HSkill);
 
     const byte BuyMaxLevel = 50;   // only AH-buy through the standard leveling tier; 56+ (AF/drop/HQ/relic) isn't listed
 
