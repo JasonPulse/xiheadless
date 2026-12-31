@@ -64,7 +64,11 @@ public static class FleetDay
                 // the death loop above (the waits had no defense at all).
                 async Task Pause(int ms) { if (hooks.Defend is { } d) await d(ct); await Task.Delay(ms, ct); }
 
-                async Task<bool> Arrive()
+                // toMeet=false is the REUNITE after a death: the party already has a camp, and PartyGrind rides
+                // straight there from the zone line. Re-walking to the forming spot dismounted every homepointed
+                // member on a Survival Guide that can sit on high-level spawn ground (Rolanberry's is 36y from a
+                // lvl 30-36 Zircon Quadav): Gralou died there 50x in one evening, 0 kills (2026-12-29).
+                async Task<bool> Arrive(bool toMeet = true)
                 {
                     ushort lastZone = 0; int noProgress = 0;
                     while (!ct.IsCancellationRequested && !hooks.AtHuntZone())
@@ -84,6 +88,7 @@ public static class FleetDay
                         }
                         await Task.Delay(5000, ct);
                     }
+                    if (!toMeet) return true;
                     if (hooks.MeetSpot is { } meet)   // the FORMING spot: a Survival Guide (never a hunting camp)
                     {
                         Log.Info($"[{hooks.Tag}] heading to the forming spot ({meet.x:F0},{meet.z:F0})");
@@ -169,7 +174,7 @@ public static class FleetDay
                     if (!hooks.AtHuntZone())
                     {
                         Log.Info($"[{hooks.Tag}] away from the hunt zone — travelling back to the party");
-                        if (!await Arrive()) { await hooks.SoloGrind(ct); return; }
+                        if (!await Arrive(toMeet: false)) { await hooks.SoloGrind(ct); return; }
                         continue;
                     }
                     PartyCombat.AnnounceJob(chat, p, ref jobAnnounceMs);
