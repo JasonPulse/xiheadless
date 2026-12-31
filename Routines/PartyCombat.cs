@@ -157,9 +157,9 @@ public static class PartyCombat
     public static async Task<bool> RangedPull(ICombat combat, IPerception p, INavigation nav, uint mobId,
                                               (float x, float z) camp, CancellationToken ct)
     {
+        long pullStartMs = p.World.NowMs;
         bool Grabbed() => p.World.Entities.TryGetValue(mobId, out var m)
-            && (ClaimedByParty(p, m) || m.Hpp < 100
-                || (p.World.Attackers.TryGetValue(mobId, out var a) && a.target == p.World.MyId));
+            && (ClaimedByParty(p, m) || m.Hpp < 100 || KillRoutine.HitUsSince(p, mobId, pullStartMs));
         async Task<bool> Await(int ms)
         {
             for (int t = 0; t < ms && !Grabbed() && !ct.IsCancellationRequested; t += 250) await Task.Delay(250, ct);

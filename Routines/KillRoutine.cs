@@ -43,6 +43,7 @@ public static class KillRoutine
 
         byte bestHpp = mob.Hpp;               // lowest mob HP we've driven it to
         long lastProgressMs = p.World.NowMs;  // last time the mob actually took damage
+        long fightStartMs = p.World.NowMs;
         int ft = 0, kites = 0, zeroDamageStays = 0;
         long lastShotMs = 0;                  // ranged (Shoot) cadence
         int lastAtk = 1;                      // attacker count last beat — detect an ADD joining mid-fight
@@ -68,13 +69,17 @@ public static class KillRoutine
             // RANGED jobs (RNG/COR) do their real damage by SHOOTING, not swinging (user 2026-07-31). Fire on
             // the Shoot cadence (server rejects while on recast / out of ammo — a no-op that falls back to the
             // melee auto-attack below, so it degrades gracefully when arrows run dry).
-            if (h.Ranged && p.World.NowMs - lastShotMs > 3000) { combat.RangedAttack(mob.Id); lastShotMs = p.World.NowMs; }
-            await h.EmergencyHeal(ct);
+            // HOLD FIRE for a ready weapon skill: a shot keeps the server in its ranged state (aim + weapon return,
+            // longer than this 3s cadence) and that state refuses any WS, so Dulling Arrow failed ~75% of the time
+            // (Bodren 184 of 220, Rosia 192 of 257, 2026-12-23..30). Stop shooting; the WS lands once the shot ends.
             var ws = h.NoWeaponSkills ? null : CombatRoutines.BestWeaponSkill(p.World, h.Ranged);
-            if (ws is not null && p.World.ServerStatus == 1 && combat.CanWeaponSkill && mob.Hpp is > 10 and < 100)
+            bool wsReady = ws is not null && p.World.ServerStatus == 1 && combat.CanWeaponSkill && mob.Hpp is > 10 and < 100;
+            if (h.Ranged && !wsReady && p.World.NowMs - lastShotMs > 3000) { combat.RangedAttack(mob.Id); lastShotMs = p.World.NowMs; }
+            await h.EmergencyHeal(ct);
+            if (wsReady)
             {
                 Log($"{ws} (tp={combat.Tp}) on mob hpp={mob.Hpp}");
-                await combat.WeaponSkill(ws.Value, mob.Id, ct);
+                await combat.WeaponSkill(ws!.Value, mob.Id, ct);
             }
             await Task.Delay(600, ct);
             int atk = p.AttackersOn(p.World.MyId);
@@ -110,7 +115,7 @@ public static class KillRoutine
             // the distance, and quitting there just means eating its returning swings unarmed (happened twice,
             // live-observed). Chase it to the finish; abandoning is only for mobs we never traded hate with.
             bool hateEstablished = bestHpp < 100
-                || (p.World.Attackers.TryGetValue(mob.Id, out var hlAtk) && hlAtk.target == p.World.MyId);
+                || HitUsSince(p, mob.Id, fightStartMs);
             if (dStuck2 > 3.5f)
             {
                 if (!hateEstablished)
@@ -181,6 +186,13 @@ public static class KillRoutine
         }
         return (mx, mz - 7f);
     }
+
+    /// `mobId` has attacked us since `sinceMs`. The attack record outlives the fight it came from (the entry stays
+    /// after we die or it de-aggroes), so an unbounded check counted an old fight as live hate: Gedru (PUP) "pulled"
+    /// a Giant_Hunter that had killed it earlier 456 times in one day, each pull grabbing instantly on the stale
+    /// record, walking home, and waiting for a mob that never came (2026-12-25).
+    public static bool HitUsSince(IPerception p, uint mobId, long sinceMs) =>
+        p.World.Attackers.TryGetValue(mobId, out var a) && a.target == p.World.MyId && a.ms >= sinceMs;
 
     /// The mob hitting US right now (0x028 attack tracking within `withinMs`), nearest first; null if none.
     /// An attacker whose type/HP update hasn't arrived yet still counts: the attack record (0x028, hostile actor ->
