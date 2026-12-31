@@ -8,30 +8,46 @@ namespace XiHeadless.Game;
 /// (JobKits) casts the strongest READY set spell, Pollen to self-heal.
 public static class BlueSpells
 {
-    // A damage-first leveling set (plus a self-heal, a DEF buff, and a stoneskin), in learn order; `slot` is
-    // the BLU set-slot. The server caps total set POINTS, not slots, so the higher entries only stick once set
-    // points have grown (SetBlueSpell logs any it can't fit) — the low, cheap spells set first and always hold.
+    // The spells a BLU is GM-granted, in learn order (a damage-first leveling kit plus Pollen, the self-heal).
     // Grant level is NOT stored here: it comes from SpellLevels.For(spell, Blu) so it always matches the
     // server's own learn level.
-    public static readonly (Spell spell, byte slot)[] LevelingSet =
+    public static readonly Spell[] Learn =
     {
-        (Spell.FootKick,     0),   // lv1  damage (kick)
-        (Spell.Pollen,       1),   // lv1  self-heal
-        (Spell.SproutSmack,  2),   // lv4  damage + slow
-        (Spell.WildOats,     3),   // lv4  damage
-        (Spell.MetallicBody, 4),   // lv8  stoneskin
-        (Spell.Cocoon,       5),   // lv8  DEF+ self-buff
-        (Spell.Queasyshroom, 6),   // lv8  damage + poison
-        (Spell.HeadButt,     7),   // lv12 damage + stun
-        (Spell.Bludgeon,     8),   // lv18 damage
-        (Spell.CursedSphere, 9),   // lv18 magical damage
-        (Spell.BloodDrain,   10),  // lv20 drain (damage + HP)
-        (Spell.ClawCyclone,  11),  // lv20 AoE damage
-        (Spell.Screwdriver,  12),  // lv26 damage
-        (Spell.BombToss,     13),  // lv28 damage
-        (Spell.GrandSlam,    14),  // lv30 damage
-        (Spell.Uppercut,     15),  // lv38 damage
+        Spell.FootKick, Spell.Pollen, Spell.SproutSmack, Spell.WildOats, Spell.MetallicBody, Spell.Cocoon,
+        Spell.Queasyshroom, Spell.HeadButt, Spell.Bludgeon, Spell.CursedSphere, Spell.BloodDrain,
+        Spell.ClawCyclone, Spell.Screwdriver, Spell.BombToss, Spell.GrandSlam, Spell.Uppercut,
     };
+
+    // Set points per spell (server blue_spell_list.set_points).
+    static readonly Dictionary<Spell, byte> Points = new()
+    {
+        [Spell.FootKick] = 2, [Spell.Pollen] = 1, [Spell.SproutSmack] = 2, [Spell.WildOats] = 3,
+        [Spell.MetallicBody] = 1, [Spell.Cocoon] = 1, [Spell.Queasyshroom] = 2, [Spell.HeadButt] = 3,
+        [Spell.Bludgeon] = 2, [Spell.CursedSphere] = 2, [Spell.BloodDrain] = 2, [Spell.ClawCyclone] = 2,
+        [Spell.Screwdriver] = 3, [Spell.BombToss] = 3, [Spell.GrandSlam] = 2, [Spell.Uppercut] = 3,
+    };
+
+    // The server's limits for a BLU at `level` (blueutils GetTotalSlots / GetTotalBlueMagicPoints, merits aside).
+    // The server enforces only the POINTS when a spell is set; a slot past the level's count is one a real
+    // client can't use, so the bot never fills one either.
+    public static int Slots(int level) => Math.Clamp((level - 1) / 10 * 2 + 6, 6, 20);
+    public static int TotalPoints(int level) => Math.Clamp((level - 1) / 10 * 5 + 10, 0, 55);
+
+    /// The set to equip at `level`, slot order: Pollen first (the kit's self-heal), then damage strongest first,
+    /// each only if learned, level-usable, and inside the level's slot count and set points. The old fixed
+    /// learn-order set spent the points on lv1-12 spells, so at BLU 35 Screwdriver and Bomb Toss never fit.
+    public static Spell[] SetFor(int level, Func<Spell, bool> known)
+    {
+        var set = new List<Spell>(); int used = 0, slots = Slots(level), points = TotalPoints(level);
+        foreach (var sp in DamageByStrength.Prepend(Spell.Pollen))
+        {
+            if (set.Count >= slots) break;
+            if (!known(sp) || SpellLevels.For((ushort)sp, Job.Blu) is not { } lv || lv > level) continue;
+            if (used + Points[sp] > points) continue;
+            set.Add(sp); used += Points[sp];
+        }
+        return set.ToArray();
+    }
 
     // Kit cast priority: strongest first (reverse of learn order) so the bot leads with its best READY nuke
     // and falls down the ladder. The utility spells (Pollen heal, Cocoon/MetallicBody buffs) are cast by the

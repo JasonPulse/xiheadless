@@ -4,7 +4,7 @@ public interface IMagic
 {
     void Cast(Spell spell, uint target);            // a specific spell, straight up
     bool Known(Spell spell);                         // learned (0x0AA bitmap)
-    bool Ready(Spell spell);                          // known + level-usable (main/sub) + enough MP (recast TODO)
+    bool Ready(Spell spell);                          // known + level-usable (main/sub) + enough MP + off recast (+ set, for blue magic)
     Spell? Highest(SpellLine line);                   // highest KNOWN tier
     Spell? Lowest(SpellLine line);                    // lowest KNOWN tier
     Spell? BestReady(SpellLine line, byte maxTier = byte.MaxValue); // highest READY tier ≤ maxTier (MP-economy cap)

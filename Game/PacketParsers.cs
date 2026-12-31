@@ -113,6 +113,7 @@ public static class PacketParsers
                 break;
             case 0x04F: w.MainHandEquipped = false; w.Equipped.Clear(); break; // equip_clear: everything off (zone/job change)
             case 0x0AA: MagicData(sub, w); break;  // GP_SERV_COMMAND_MAGIC_DATA (known-spell bitmap)
+            case 0x044: ExtendedJobBlu(sub, w); break; // GP_SERV_COMMAND_EXTENDED_JOB (BLU: the server's set spells)
             case 0x0AC: CommandData(sub, w); break; // GP_SERV_COMMAND_COMMAND_DATA (usable weapon-skill bitmap)
             case 0x0DD: GroupMember(sub, w, isAttr: false); break; // group_list: Hpp@body25 (b[29])
             case 0x0DF: GroupMember(sub, w, isAttr: true);  break; // group_attr: NO GAttr field -> Hpp@body18 (b[22])
@@ -268,6 +269,17 @@ public static class PacketParsers
     {
         if (b.Length <= 4) return;
         w.KnownSpellBits = b[4..].ToArray();
+    }
+
+    // 0x044 GP_SERV_COMMAND_EXTENDED_JOB, BLU form (0x044_extended_job_blu.h): Job@4 IsSubJob@5 pad@6-7
+    // SetSpells[20]@8, each a blue spell id minus 0x200. Sent at login and after every 0x102 set/unset, so it is
+    // the server's truth for what blue magic is castable. The PUP/MON forms share the opcode; Job tells them apart.
+    static void ExtendedJobBlu(ReadOnlySpan<byte> b, WorldState w)
+    {
+        if (b.Length < 28 || b[4] != Job.Blu) return;
+        var set = new ushort[20];
+        for (int i = 0; i < 20; i++) set[i] = b[8 + i] == 0 ? (ushort)0 : (ushort)(b[8 + i] + 0x200);
+        w.BlueSet = set;
     }
 
     // 0x0AC GP_SERV_COMMAND_COMMAND_DATA: WeaponSkills[64]@4 is the bitmap of weapon skills the server will accept,

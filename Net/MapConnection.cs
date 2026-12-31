@@ -29,7 +29,13 @@ public sealed class MapConnection : ISession
     ushort _clientId;       // our outgoing packet counter
     ushort _serverId;       // highest server packet id we've acked
     readonly object _sendLock = new();
-    readonly List<byte[]> _outQueue = new(); // pending sub-packets (each: full sub-packet incl header)
+    readonly List<byte[][]> _outQueue = new(); // pending sub-packet GROUPS (an atomic group never splits across frames)
+    // The server decompresses each datagram into a 2500-byte buffer (map_constants.h kMaxBufferSize) and memcpy's it
+    // back in after the 28-byte header, with no bounds check: a body over 2472 bytes overflows it and xi_map aborts
+    // (__fortify_fail in recv_parse). Draining the whole queue into one frame did exactly that when a BLU queued 15
+    // 164-byte 0x102 set-spell packets at once (2026-12-22, map pod restart). Cap each frame well under the limit;
+    // the rest goes out on the next tick.
+    const int MaxFrameBody = 1400;
     volatile bool _running;
 
     public MapConnection(IPEndPoint mapServer, uint charId, byte[] sessionKey, string resDir)
@@ -394,7 +400,7 @@ public sealed class MapConnection : ISession
 
     public void Enqueue(byte[] subPacket)
     {
-        lock (_sendLock) _outQueue.Add(subPacket);
+        lock (_sendLock) _outQueue.Add([subPacket]);
     }
 
     // Add several sub-packets under one lock so SendQueued can't drain the queue between them — they
@@ -402,19 +408,24 @@ public sealed class MapConnection : ISession
     // 0x084->0x085 vendor-sell satisfy the server's PacketGuard "arriving in correct order" check.
     public void EnqueueAtomic(params byte[][] subPackets)
     {
-        lock (_sendLock) foreach (var sp in subPackets) _outQueue.Add(sp);
+        lock (_sendLock) _outQueue.Add(subPackets);
     }
 
     void SendQueued(uint timeNow)
     {
-        List<byte[]> batch;
+        // always include a position/keepalive 0x015 so the session never times out
+        var batch = new List<byte[]> { BuildPos() };
+        int bodyLen = batch[0].Length, groups = 0;
         lock (_sendLock)
         {
-            batch = new List<byte[]>(_outQueue);
-            _outQueue.Clear();
+            foreach (var g in _outQueue)
+            {
+                int len = g.Sum(sp => sp.Length);
+                if (groups > 0 && bodyLen + len > MaxFrameBody) break;   // first group always goes (no sub-packet is that big)
+                batch.AddRange(g); bodyLen += len; groups++;
+            }
+            _outQueue.RemoveRange(0, groups);
         }
-        // always include a position/keepalive 0x015 so the session never times out
-        batch.Insert(0, BuildPos());
 
         // assemble sub-packets into a body, stamping each with our sequence at [2:4]
         var body = new List<byte>();

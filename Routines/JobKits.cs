@@ -225,10 +225,10 @@ public static class JobKits
                 // fail Ready and fall through.
                 case Job.Blu:
                     if (magic is null) { await TryMeleeJa(); return; }
-                    if (p.World.Hpp < 55 && magic.Ready(Spell.Pollen)) { magic.Cast(Spell.Pollen, w.MyId); Log.Info($"[{tag}] Pollen (self-heal)"); await Task.Delay(2500, ct); return; }
+                    if (p.World.Hpp < 55 && magic.Ready(Spell.Pollen)) { magic.Cast(Spell.Pollen, w.MyId); Log.Info($"[{tag}] Pollen (self-heal)"); await Task.Delay(SpellTimes.WaitMs(Spell.Pollen), ct); return; }
                     if (w.Mpp >= 10)
                         foreach (var sp in Game.BlueSpells.DamageByStrength)
-                            if (magic.Ready(sp)) { magic.Cast(sp, mob); Log.Info($"[{tag}] {sp}"); await Task.Delay(3000, ct); return; }
+                            if (magic.Ready(sp)) { magic.Cast(sp, mob); Log.Info($"[{tag}] {sp}"); await Task.Delay(SpellTimes.WaitMs(sp), ct); return; }
                     await TryMeleeJa();
                     return;
 

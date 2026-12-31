@@ -67,30 +67,41 @@ public sealed class BluBrain(
     // Blue magic = GM-granted (like SMN avatars) then SET before it's castable. Mirrors SmnBrain's avatar loop:
     // off the combat thread, when the BLU main reaches a spell's NATURAL learn level (SpellLevels, not an
     // arbitrary cadence — never hold a spell before you'd fight the mobs that teach it), request it ONCE via
-    // the GM, then SetBlueSpell it into its slot. GmGrant retries until the GM acks; re-assert the sets on
-    // level-up so any that didn't fit the set-point budget earlier get another try as points grow.
+    // the GM. Whenever the best set for our level changes (a level-up, a grant landing), clear the occupied slots
+    // and set it fresh: setting into an occupied slot replaces it, but a spell already set in ANOTHER slot is
+    // refused, so a reshuffle without the clear would empty slots. A login whose server set (0x044) already
+    // matches sends nothing: every set packet puts the whole set on a 60s recast, and re-applying at each login
+    // left Drusho unable to cast through its first fight (2026-12-30).
     async Task RequestBlueSpellsAsLevels(CancellationToken ct)
     {
         var requested = new HashSet<Spell>();
-        var setDone = new HashSet<Spell>();
-        byte lastLvl = 0;
+        Spell[]? applied = null;
+        int unknownPasses = 0;
         try
         {
             while (!ct.IsCancellationRequested)
             {
                 await Task.Delay(30_000, ct);
                 if (p.World.MainJob != Job.Blu) continue;   // only the BLU main phase (not the WAR sub/prereq)
-                if (p.World.MainJobLevel != lastLvl) { lastLvl = p.World.MainJobLevel; setDone.Clear(); }
-                foreach (var (spell, slot) in Game.BlueSpells.LevelingSet)
+                byte lvl = p.World.MainJobLevel;
+                foreach (var spell in Game.BlueSpells.Learn)
+                    if (Game.SpellLevels.For((ushort)spell, Job.Blu) is { } at && at <= lvl && !magic.Known(spell)
+                        && requested.Add(spell))
+                        await GmGrant.RequestSpell(p, chat, ((ushort)spell).ToString(), "blu", ct);
+                var want = Game.BlueSpells.SetFor(lvl, magic.Known);
+                if (applied is not null && want.SequenceEqual(applied)) continue;
+                // The server's set arrives in 0x044 at login; give it one pass, then treat every slot as possibly set.
+                if (p.World.BlueSet is not { } cur && ++unknownPasses < 2) continue;
+                cur = p.World.BlueSet ?? Enumerable.Repeat((ushort)Spell.Pollen, 20).ToArray();
+                var wantSlots = want.Select(sp => (ushort)sp).Concat(Enumerable.Repeat((ushort)0, 20 - want.Length));
+                bool same = cur.SequenceEqual(wantSlots);
+                if (!same)
                 {
-                    if (Game.SpellLevels.For((ushort)spell, Job.Blu) is not { } lvl || lvl > p.World.MainJobLevel) continue;
-                    if (!magic.Known(spell))
-                    {
-                        if (requested.Add(spell)) await GmGrant.RequestSpell(p, chat, ((ushort)spell).ToString(), "blu", ct);
-                        continue;   // can't set until the grant lands — re-check next pass
-                    }
-                    if (setDone.Add(spell)) magic.SetBlueSpell((ushort)spell, slot);
+                    for (byte slot = 0; slot < 20; slot++) if (cur[slot] != 0) magic.SetBlueSpell(cur[slot], slot, set: false);
+                    for (byte slot = 0; slot < want.Length; slot++) magic.SetBlueSpell((ushort)want[slot], slot);
                 }
+                applied = want;
+                Log.Info($"[blu] blue set{(same ? " already on the server" : "")} (lvl {lvl}, {want.Length}/{Game.BlueSpells.Slots(lvl)} slots): {string.Join(", ", want)}");
             }
         }
         catch (OperationCanceledException) { }

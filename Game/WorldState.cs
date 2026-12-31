@@ -44,6 +44,7 @@ public sealed class WorldState
     public bool IsInvisible => System.Array.IndexOf(StatusIcons, (ushort)69) >= 0;  // EFFECT_INVISIBLE (69)
     public byte[] KnownSpellBits = System.Array.Empty<byte>(); // 0x0AA bitmap; bit N = spell N known
     public byte[] UsableWsBits = System.Array.Empty<byte>();   // 0x0AC bitmap; bit N = weapon skill N usable now
+    public ushort[]? BlueSet;   // 0x044 (BLU): blue spell id per set slot (0 = empty); null until the server sends one
     public uint CurrentTargetId; // last target we engaged/acted on (for disengage etc.)
     public bool InZone;         // true once 0x00A zone-in parsed
     // Every worn piece: equip slot kind -> (container, inventory slot), from 0x050 (cleared by 0x04F). The junk
