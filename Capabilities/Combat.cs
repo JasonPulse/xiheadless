@@ -95,12 +95,20 @@ public sealed class Combat(ISession s) : ICombat
             if (s.State.Hpp < floor) return false;   // still taking damage -> in combat, abort resting
         }
         s.Enqueue(CampPacket.Build(1));    // Mode On -> start resting (fast HP + MP regen)
-        for (int t = 0; t < 60000 && !Done() && !Dead && !ct.IsCancellationRequested; t += 500)
+        // Rest until done for as long as it's still taking. The old flat 60s cap stood the bot up mid-rest and
+        // sat it back down, which restarts the server's /heal tick ramp: Nutha climbed 7% HP a minute, each
+        // stand-up logged as "rest interrupted" (2026-12-31). No gain for 45s (first tick ~20s, then every 10s)
+        // means the /heal never took: stand up.
+        byte mpFloor = s.State.Mpp;
+        int lastGainT = 0;
+        for (int t = 0; !Done() && !Dead && !ct.IsCancellationRequested; t += 500)
         {
             await Task.Delay(500, ct);
             if (abort?.Invoke() == true) break;                  // caller needs us up NOW (e.g. tank pulled)
-            if (s.State.Hpp > floor) floor = s.State.Hpp;        // healing is taking — raise the floor
+            if (s.State.Hpp > floor) { floor = s.State.Hpp; lastGainT = t; }   // healing is taking — raise the floor
             else if (t >= 3000 && s.State.Hpp < floor) break;    // got hit mid-rest -> stop feeding the mob
+            if (s.State.Mpp > mpFloor) { mpFloor = s.State.Mpp; lastGainT = t; }
+            if (t - lastGainT >= 45000) break;
         }
         s.Enqueue(CampPacket.Build(2));    // Mode Off -> stand back up
         await Task.Delay(500, ct);
