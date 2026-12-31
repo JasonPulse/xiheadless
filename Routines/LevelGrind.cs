@@ -231,7 +231,7 @@ public sealed class LevelGrind(
         if (!fixedMode && zoning.CurrentZone != ZoneNow() && zoning.CurrentZone != 0)
         {
             await zoning.ToZone(ZoneNow(), ct);
-            await hunter!.GoToCamp(ct);   // arrival hint only: walk off the sparse zone-in ledge toward mob density
+            await hunter!.GoToCamp(ct, c => StealthRoutines.PrepareTravel(nav, inv, p, c), zoning.Defend);   // arrival hint only: walk off the sparse zone-in ledge toward mob density
         }
         await cfg.Equip(ct);
 
@@ -352,7 +352,7 @@ public sealed class LevelGrind(
                     await recov(ct);
                     _tooWeak = 0;
                     await cfg.Equip(ct);
-                    if (hunter != null && zoning.CurrentZone == ZoneNow()) await hunter.GoToCamp(ct, c => StealthRoutines.PrepareTravel(nav, inv, p, c));
+                    if (hunter != null && zoning.CurrentZone == ZoneNow()) await hunter.GoToCamp(ct, c => StealthRoutines.PrepareTravel(nav, inv, p, c), zoning.Defend);
                     continue;
                 }
                 // TravelVia: enter the hunt zone from the SAFE side. This leg goes to the waypoint zone;
@@ -371,7 +371,7 @@ public sealed class LevelGrind(
                 await zoning.ToZone(dest, ct);
                 _tooWeak = 0;
                 await cfg.Equip(ct);
-                if (hunter != null) await hunter.GoToCamp(ct, c => StealthRoutines.PrepareTravel(nav, inv, p, c));
+                if (hunter != null) await hunter.GoToCamp(ct, c => StealthRoutines.PrepareTravel(nav, inv, p, c), zoning.Defend);
                 continue;
             }
 
